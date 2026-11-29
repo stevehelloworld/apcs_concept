@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import {
+  ArrowUpDown,
   Maximize2,
   Minimize2,
   Moon,
@@ -187,6 +188,30 @@ export function ClassroomQuickJump({
               <span>{isFullscreen ? "退出全螢幕" : "全螢幕"}</span>
             </button>
           </div>
+        </section>
+
+        {/* Sorting Interactive Lab Teleport */}
+        <section className="space-y-2">
+          <div className="font-code text-xs font-bold text-[#7E91B8]">
+            課堂圖解專區
+          </div>
+          <Link
+            href="/sorting"
+            onClick={onClose}
+            className="rail-well flex items-center justify-between gap-2 p-3 hover:bg-white/[0.04] ui-transition"
+          >
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded bg-[#14B8C4] text-[#0B1230]">
+                <ArrowUpDown className="h-3.5 w-3.5" strokeWidth={2.4} />
+              </span>
+              <span className="truncate text-xs font-bold text-white">
+                圖解常見排序法：氣泡・選擇・插入・合併・快速
+              </span>
+            </div>
+            <span className="font-code text-[11px] font-bold text-[#7AA4FF] shrink-0">
+              /sorting
+            </span>
+          </Link>
         </section>
 
         {/* 5 Routes × 4 Stage Direct Teleport */}

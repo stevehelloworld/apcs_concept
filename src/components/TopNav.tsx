@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
+  ArrowUpDown,
   Compass,
   Gauge,
   GraduationCap,
@@ -107,6 +108,7 @@ export function TopNav({ initialUser }: TopNavProps) {
   const navItems = [
     { href: "/", label: "路網", icon: MapIcon, exact: true },
     { href: "/topics", label: "路線", icon: Route, exact: false },
+    { href: "/sorting", label: "排序", icon: ArrowUpDown, exact: false },
     { href: "/practice", label: "刷題", icon: Terminal, exact: false },
   ];
 
@@ -188,7 +190,7 @@ export function TopNav({ initialUser }: TopNavProps) {
               </span>
             </Link>
 
-            <nav className="hidden md:flex items-center gap-1" aria-label="主導覽列">
+            <nav className="hidden md:flex items-center gap-1 shrink-0" aria-label="主導覽列">
               {navItems.map((item) => {
                 const Icon = item.icon;
                 const isActive = item.exact
@@ -198,7 +200,7 @@ export function TopNav({ initialUser }: TopNavProps) {
                   <Link
                     key={item.href}
                     href={item.href}
-                    className={`relative flex items-center gap-1.5 rounded px-2.5 py-1.5 text-xs font-bold ui-transition ${
+                    className={`relative flex items-center gap-1.5 rounded px-2.5 py-1.5 text-xs font-bold whitespace-nowrap shrink-0 ui-transition ${
                       isActive
                         ? "bg-white/10 text-white"
                         : "text-[#B8C5E0] hover:bg-white/[0.04] hover:text-white"
@@ -304,10 +306,10 @@ export function TopNav({ initialUser }: TopNavProps) {
         </div>
       </header>
 
-      {/* Mobile Fixed Bottom 4-Tab Bar */}
+      {/* Mobile Fixed Bottom 5-Tab Bar */}
       <nav
         aria-label="行動版導覽列"
-        className="md:hidden fixed bottom-0 inset-x-0 z-40 border-t border-white/25 bg-[#070C22]/95 backdrop-blur-md grid grid-cols-4 px-2 py-1.5"
+        className="md:hidden fixed bottom-0 inset-x-0 z-40 border-t border-white/25 bg-[#070C22]/95 backdrop-blur-md grid grid-cols-5 px-1 py-1.5"
       >
         {mobileTabs.map((item) => {
           const Icon = item.icon;
