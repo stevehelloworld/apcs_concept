@@ -42,7 +42,7 @@ export default async function TopicDetailPage({
       theme={theme}
       conceptLessons={conceptLessons}
       syllabusTags={syllabusTags}
-      initialStage={sp.stage ?? "recon"}
+      initialStage={sp.stage ?? "concepts"}
       isLoggedIn={Boolean(user)}
       userRole={user?.role ?? null}
     />

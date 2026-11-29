@@ -32,10 +32,10 @@ const ROUTES = [
 ];
 
 const STAGES = [
-  { key: "recon", label: "1勘查" },
-  { key: "concepts", label: "2觀念" },
-  { key: "pitfalls", label: "3地雷" },
-  { key: "practice", label: "4實戰" },
+  { key: "concepts", label: "1講觀念" },
+  { key: "trace", label: "2看追蹤" },
+  { key: "lab", label: "3實驗地雷" },
+  { key: "practice", label: "4帶做題" },
 ];
 
 export function ClassroomQuickJump({

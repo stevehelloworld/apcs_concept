@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import { ArrowDown, ArrowUp, Gauge, ListOrdered, Search } from "lucide-react";
+import type { PublicQuestionRecord } from "@/lib/types";
+import { VisualizerProblemHeader } from "./VisualizerProblemHeader";
 
 type AlgoTab = "search" | "queue" | "gcd";
 
@@ -16,7 +18,11 @@ const DEFAULT_GCD_LINES: GcdLine[] = [
   { id: "j_eq_k", text: "j = k" },
 ];
 
-export function AlgoRaceVisualizer() {
+export function AlgoRaceVisualizer({
+  questions = [],
+}: {
+  questions?: PublicQuestionRecord[];
+}) {
   const [tab, setTab] = useState<AlgoTab>("search");
   const [targetValue, setTargetValue] = useState<number>(100);
   const [searchTarget, setSearchTarget] = useState<number>(16);
@@ -171,123 +177,130 @@ export function AlgoRaceVisualizer() {
         </div>
 
         {tab === "search" && (
-          <div className="grid gap-4 lg:grid-cols-12">
-            <div className="lg:col-span-6 rail-well p-3.5 space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-xs font-bold text-white">Q6：a[k]=3k+1</span>
-                <div className="flex gap-1">
-                  {[1, 100, 148, 298].map((val) => (
-                    <button
-                      key={val}
-                      type="button"
-                      onClick={() => setTargetValue(val)}
-                      className={`rounded px-2 py-0.5 font-code text-xs font-bold ${
-                        targetValue === val
-                          ? "bg-[#14B8C4] text-[#0B1230]"
-                          : "border border-white/20 text-[#B8C5E0]"
-                      }`}
-                    >
-                      {val}
-                    </button>
+          <div className="space-y-4">
+            <VisualizerProblemHeader
+              questions={questions}
+              officialRef="0915-Q22"
+              showCodeByDefault
+            />
+            <div className="grid gap-4 lg:grid-cols-12">
+              <div className="lg:col-span-6 rail-well p-3.5 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-white">Q6：a[k]=3k+1</span>
+                  <div className="flex gap-1">
+                    {[1, 100, 148, 298].map((val) => (
+                      <button
+                        key={val}
+                        type="button"
+                        onClick={() => setTargetValue(val)}
+                        className={`rounded px-2 py-0.5 font-code text-xs font-bold ${
+                          targetValue === val
+                            ? "bg-[#14B8C4] text-[#0B1230]"
+                            : "border border-white/20 text-[#B8C5E0]"
+                        }`}
+                      >
+                        {val}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="space-y-2.5 text-xs">
+                  <div>
+                    <div className="mb-1 flex justify-between font-code">
+                      <span className="text-[#B8C5E0]">f1 線性</span>
+                      <span className="font-bold text-[#FFD452] tabular-nums">
+                        n1 = {linearSteps}
+                      </span>
+                    </div>
+                    <div className="h-2 w-full overflow-hidden rounded-full bg-[#0B1230]">
+                      <div style={{ width: `${linearSteps}%` }} className="h-full bg-[#FFC20E]" />
+                    </div>
+                  </div>
+
+                  <div>
+                    <div className="mb-1 flex justify-between font-code">
+                      <span className="text-[#B8C5E0]">f2 二分</span>
+                      <span className="font-bold text-[#4ADE80] tabular-nums">
+                        n2 = {binaryMidSeq.length}
+                      </span>
+                    </div>
+                    <div className="h-2 w-full overflow-hidden rounded-full bg-[#0B1230]">
+                      <div
+                        style={{ width: `${binaryMidSeq.length * 10}%` }}
+                        className="h-full bg-[#22B14C]"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="divide-y divide-white/10 font-code text-xs">
+                  {binaryMidSeq.map((s, idx) => (
+                    <div key={idx} className="flex justify-between py-1 tabular-nums text-[#B8C5E0]">
+                      <span>
+                        #{idx + 1} [{s.low}..{s.high}]
+                      </span>
+                      <span className="font-bold text-white">
+                        a[{s.mid}]={s.val}
+                      </span>
+                    </div>
                   ))}
                 </div>
               </div>
 
-              <div className="space-y-2.5 text-xs">
-                <div>
-                  <div className="mb-1 flex justify-between font-code">
-                    <span className="text-[#B8C5E0]">f1 線性</span>
-                    <span className="font-bold text-[#FFD452] tabular-nums">
-                      n1 = {linearSteps}
-                    </span>
-                  </div>
-                  <div className="h-2 w-full overflow-hidden rounded-full bg-[#0B1230]">
-                    <div style={{ width: `${linearSteps}%` }} className="h-full bg-[#FFC20E]" />
+              <div className="lg:col-span-6 rail-well p-3.5 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-white">Q22：找 &gt; x</span>
+                  <div className="flex gap-1">
+                    {[-1, 0, 10, 16].map((x) => (
+                      <button
+                        key={x}
+                        type="button"
+                        onClick={() => setSearchTarget(x)}
+                        className={`rounded px-2 py-0.5 font-code text-xs font-bold ${
+                          searchTarget === x
+                            ? "bg-white text-[#0B1230]"
+                            : "border border-white/20 text-[#B8C5E0]"
+                        }`}
+                      >
+                        {x}
+                      </button>
+                    ))}
                   </div>
                 </div>
 
-                <div>
-                  <div className="mb-1 flex justify-between font-code">
-                    <span className="text-[#B8C5E0]">f2 二分</span>
-                    <span className="font-bold text-[#4ADE80] tabular-nums">
-                      n2 = {binaryMidSeq.length}
-                    </span>
-                  </div>
-                  <div className="h-2 w-full overflow-hidden rounded-full bg-[#0B1230]">
+                <div className="grid grid-cols-4 gap-1.5 sm:grid-cols-8 text-center font-code text-xs">
+                  {q22Arr.map((v, idx) => (
                     <div
-                      style={{ width: `${binaryMidSeq.length * 10}%` }}
-                      className="h-full bg-[#22B14C]"
-                    />
-                  </div>
-                </div>
-              </div>
-
-              <div className="divide-y divide-white/10 font-code text-xs">
-                {binaryMidSeq.map((s, idx) => (
-                  <div key={idx} className="flex justify-between py-1 tabular-nums text-[#B8C5E0]">
-                    <span>
-                      #{idx + 1} [{s.low}..{s.high}]
-                    </span>
-                    <span className="font-bold text-white">
-                      a[{s.mid}]={s.val}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            <div className="lg:col-span-6 rail-well p-3.5 space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-xs font-bold text-white">Q22：找 &gt; x</span>
-                <div className="flex gap-1">
-                  {[-1, 0, 10, 16].map((x) => (
-                    <button
-                      key={x}
-                      type="button"
-                      onClick={() => setSearchTarget(x)}
-                      className={`rounded px-2 py-0.5 font-code text-xs font-bold ${
-                        searchTarget === x
-                          ? "bg-white text-[#0B1230]"
-                          : "border border-white/20 text-[#B8C5E0]"
+                      key={v}
+                      className={`rounded border py-1.5 ${
+                        idx === qHigh
+                          ? "border-[#FFC20E] bg-[#FFC20E]/18 font-bold text-[#FFD452]"
+                          : "border-white/15 bg-[#0B1230] text-white"
                       }`}
                     >
-                      {x}
-                    </button>
+                      <div className="text-[9px] text-[#7E91B8]">[{idx}]</div>
+                      <div>{v}</div>
+                    </div>
                   ))}
                 </div>
-              </div>
 
-              <div className="grid grid-cols-4 gap-1.5 sm:grid-cols-8 text-center font-code text-xs">
-                {q22Arr.map((v, idx) => (
-                  <div
-                    key={v}
-                    className={`rounded border py-1.5 ${
-                      idx === qHigh
-                        ? "border-[#FFC20E] bg-[#FFC20E]/18 font-bold text-[#FFD452]"
-                        : "border-white/15 bg-[#0B1230] text-white"
-                    }`}
-                  >
-                    <div className="text-[9px] text-[#7E91B8]">[{idx}]</div>
-                    <div>{v}</div>
+                <div
+                  className={`rounded border p-3 text-xs ${
+                    q22Expected === undefined || q22Returned !== q22Expected
+                      ? "border-[#E21D2D]/50 bg-[#E21D2D]/15 text-[#FF7A85]"
+                      : "border-[#22B14C]/50 bg-[#22B14C]/15 text-[#4ADE80]"
+                  }`}
+                >
+                  <div className="font-bold">
+                    回傳 A[{qHigh}]={q22Returned} ／ 應為 {q22Expected ?? "無解"}
                   </div>
-                ))}
-              </div>
-
-              <div
-                className={`rounded border p-3 text-xs ${
-                  q22Expected === undefined || q22Returned !== q22Expected
-                    ? "border-[#E21D2D]/50 bg-[#E21D2D]/15 text-[#FF7A85]"
-                    : "border-[#22B14C]/50 bg-[#22B14C]/15 text-[#4ADE80]"
-                }`}
-              >
-                <div className="font-bold">
-                  回傳 A[{qHigh}]={q22Returned} ／ 應為 {q22Expected ?? "無解"}
+                  <p className="mt-1 text-[#B8C5E0]">
+                    {q22Expected === undefined
+                      ? "未檢查 A[high] > x，當 x >= 14 時誤回傳 14。"
+                      : "有解測資無法暴露上界檢查缺失。"}
+                  </p>
                 </div>
-                <p className="mt-1 text-[#B8C5E0]">
-                  {q22Expected === undefined
-                    ? "未檢查 A[high] > x，當 x >= 14 時誤回傳 14。"
-                    : "有解測資無法暴露上界檢查缺失。"}
-                </p>
               </div>
             </div>
           </div>
@@ -295,6 +308,11 @@ export function AlgoRaceVisualizer() {
 
         {tab === "queue" && (
           <div className="space-y-3.5">
+            <VisualizerProblemHeader
+              questions={questions}
+              officialRef="0915-Q4"
+              showCodeByDefault
+            />
             <div className="flex flex-wrap gap-1.5">
               {q4Rounds.map((r, idx) => (
                 <button
@@ -341,49 +359,56 @@ export function AlgoRaceVisualizer() {
         )}
 
         {tab === "gcd" && (
-          <div className="grid gap-4 lg:grid-cols-12">
-            <div className="lg:col-span-6 space-y-2">
-              {gcdLines.map((line, idx) => (
-                <div
-                  key={line.id}
-                  className="rail-well flex items-center justify-between px-3.5 py-2"
-                >
-                  <span className="font-code text-xs font-bold text-[#5EEAD4]">
-                    {line.text}
-                  </span>
-                  <div className="flex gap-1">
-                    <button
-                      type="button"
-                      disabled={idx === 0}
-                      onClick={() => moveGcdLine(idx, -1)}
-                      aria-label="上移"
-                      className="rail-btn p-1 disabled:opacity-35"
-                    >
-                      <ArrowUp className="h-3.5 w-3.5" strokeWidth={2} />
-                    </button>
-                    <button
-                      type="button"
-                      disabled={idx === gcdLines.length - 1}
-                      onClick={() => moveGcdLine(idx, 1)}
-                      aria-label="下移"
-                      className="rail-btn p-1 disabled:opacity-35"
-                    >
-                      <ArrowDown className="h-3.5 w-3.5" strokeWidth={2} />
-                    </button>
+          <div className="space-y-3.5">
+            <VisualizerProblemHeader
+              questions={questions}
+              officialRef="0915-Q9"
+              showCodeByDefault
+            />
+            <div className="grid gap-4 lg:grid-cols-12">
+              <div className="lg:col-span-6 space-y-2">
+                {gcdLines.map((line, idx) => (
+                  <div
+                    key={line.id}
+                    className="rail-well flex items-center justify-between px-3.5 py-2"
+                  >
+                    <span className="font-code text-xs font-bold text-[#5EEAD4]">
+                      {line.text}
+                    </span>
+                    <div className="flex gap-1">
+                      <button
+                        type="button"
+                        disabled={idx === 0}
+                        onClick={() => moveGcdLine(idx, -1)}
+                        aria-label="上移"
+                        className="rail-btn p-1 disabled:opacity-35"
+                      >
+                        <ArrowUp className="h-3.5 w-3.5" strokeWidth={2} />
+                      </button>
+                      <button
+                        type="button"
+                        disabled={idx === gcdLines.length - 1}
+                        onClick={() => moveGcdLine(idx, 1)}
+                        aria-label="下移"
+                        className="rail-btn p-1 disabled:opacity-35"
+                      >
+                        <ArrowDown className="h-3.5 w-3.5" strokeWidth={2} />
+                      </button>
+                    </div>
                   </div>
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
 
-            <div className="lg:col-span-6 flex items-center">
-              <div
-                className={`w-full rounded border p-3.5 text-xs ${
-                  gcdTest.ok
-                    ? "border-[#22B14C]/55 bg-[#22B14C]/15 text-[#4ADE80]"
-                    : "border-[#E21D2D]/55 bg-[#E21D2D]/15 text-[#FF7A85]"
-                }`}
-              >
-                <div className="font-bold">{gcdTest.msg}</div>
+              <div className="lg:col-span-6 flex items-center">
+                <div
+                  className={`w-full rounded border p-3.5 text-xs ${
+                    gcdTest.ok
+                      ? "border-[#22B14C]/55 bg-[#22B14C]/15 text-[#4ADE80]"
+                      : "border-[#E21D2D]/55 bg-[#E21D2D]/15 text-[#FF7A85]"
+                  }`}
+                >
+                  <div className="font-bold">{gcdTest.msg}</div>
+                </div>
               </div>
             </div>
           </div>

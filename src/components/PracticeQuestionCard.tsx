@@ -193,20 +193,16 @@ export function PracticeQuestionCard({
         )}
       </div>
 
-      {/* 820px+ Split Cockpit: Big Code Left + Prompt & Large Options Right */}
-      <div className="cockpit-2col">
-        <div className="min-w-0">
-          <PythonCodeView
-            code={question.code}
-            caption={question.official_ref ?? "PYTHON 3"}
-          />
-        </div>
-
+      {/* Left: Question Stem + Options | Right: Python Code */}
+      <div className="cockpit-2col-question">
         <div className="flex flex-col justify-between gap-4 min-w-0">
           <div className="space-y-3.5">
-            <p className="whitespace-pre-line text-sm sm:text-base font-medium leading-relaxed text-[#B8C5E0]">
-              {question.prompt}
-            </p>
+            <div className="rail-well p-4 space-y-1.5">
+              <div className="font-code text-xs font-bold text-[#7E91B8]">題目</div>
+              <p className="whitespace-pre-line text-base sm:text-lg font-bold leading-relaxed text-white">
+                {question.prompt}
+              </p>
+            </div>
 
             <div
               className="space-y-2.5"
@@ -307,9 +303,16 @@ export function PracticeQuestionCard({
             </div>
           </div>
         </div>
+
+        <div className="min-w-0">
+          <PythonCodeView
+            code={question.code}
+            caption={question.official_ref ?? "PYTHON 3"}
+          />
+        </div>
       </div>
 
-      {/* Diagnostic Result (strictly hidden until revealed or submitted) */}
+      {/* Diagnostic Result */}
       {result && (
         <div className="space-y-3 border-t border-white/20 pt-4">
           <div

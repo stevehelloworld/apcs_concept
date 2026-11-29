@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import { ArrowLeftRight, Grid, Layers } from "lucide-react";
+import type { PublicQuestionRecord } from "@/lib/types";
+import { VisualizerProblemHeader } from "./VisualizerProblemHeader";
 
 const MAZE = [
   [1, 1, 1, 1, 1],
@@ -18,7 +20,11 @@ const DIRS = [
   { dr: 0, dc: -1, label: "左 (0,-1)" },
 ];
 
-export function ArrayGridVisualizer() {
+export function ArrayGridVisualizer({
+  questions = [],
+}: {
+  questions?: PublicQuestionRecord[];
+}) {
   const [tab, setTab] = useState<"reverse" | "maze" | "prefix">("reverse");
   const [revLimit, setRevLimit] = useState<"n" | "half">("n");
   const [swapStep, setSwapStep] = useState(0);
@@ -105,6 +111,11 @@ export function ArrayGridVisualizer() {
 
         {tab === "reverse" && (
           <div className="space-y-3.5">
+            <VisualizerProblemHeader
+              questions={questions}
+              officialRef="0915-Q15"
+              showCodeByDefault
+            />
             <div className="flex flex-wrap items-center justify-between gap-2.5">
               <div className="flex flex-wrap gap-1.5">
                 <button
@@ -188,92 +199,99 @@ export function ArrayGridVisualizer() {
         )}
 
         {tab === "maze" && (
-          <div className="grid gap-4 lg:grid-cols-12">
-            <div className="lg:col-span-6 space-y-2">
-              <div className="rail-well inline-grid grid-cols-5 gap-1.5 p-2.5">
-                {MAZE.map((row, r) =>
-                  row.map((val, c) => {
-                    const isInner = r >= 1 && r <= 3 && c >= 1 && c <= 3;
-                    const isSelected = r === sr && c === sc;
-                    const isNeighbor = neighborHits.some(
-                      (h) => h.nr === r && h.nc === c
-                    );
-                    const neighborIsOne = isNeighbor && val === 1;
+          <div className="space-y-4">
+            <VisualizerProblemHeader
+              questions={questions}
+              officialRef="0915-Q18"
+              showCodeByDefault
+            />
+            <div className="grid gap-4 lg:grid-cols-12">
+              <div className="lg:col-span-6 space-y-2">
+                <div className="rail-well inline-grid grid-cols-5 gap-1.5 p-2.5">
+                  {MAZE.map((row, r) =>
+                    row.map((val, c) => {
+                      const isInner = r >= 1 && r <= 3 && c >= 1 && c <= 3;
+                      const isSelected = r === sr && c === sc;
+                      const isNeighbor = neighborHits.some(
+                        (h) => h.nr === r && h.nc === c
+                      );
+                      const neighborIsOne = isNeighbor && val === 1;
 
-                    let cellClass = "border-white/10 bg-[#070C22] text-[#7E91B8]";
-                    if (isSelected) {
-                      cellClass = "border-white bg-[#1E5BFF] text-white";
-                    } else if (neighborIsOne) {
-                      cellClass =
-                        "border-[#22B14C] bg-[#22B14C]/22 text-[#4ADE80] font-bold";
-                    } else if (isNeighbor) {
-                      cellClass = "border-white/50 bg-[#111B45] text-[#B8C5E0]";
-                    } else if (isInner) {
-                      cellClass =
-                        "border-white/25 bg-[#111B45] text-white hover:border-white";
-                    }
+                      let cellClass = "border-white/10 bg-[#070C22] text-[#7E91B8]";
+                      if (isSelected) {
+                        cellClass = "border-white bg-[#1E5BFF] text-white";
+                      } else if (neighborIsOne) {
+                        cellClass =
+                          "border-[#22B14C] bg-[#22B14C]/22 text-[#4ADE80] font-bold";
+                      } else if (isNeighbor) {
+                        cellClass = "border-white/50 bg-[#111B45] text-[#B8C5E0]";
+                      } else if (isInner) {
+                        cellClass =
+                          "border-white/25 bg-[#111B45] text-white hover:border-white";
+                      }
 
-                    return (
-                      <button
-                        key={`${r}-${c}`}
-                        type="button"
-                        disabled={!isInner}
-                        onClick={() => setSelectedCell([r, c])}
-                        className={`flex h-11 w-11 flex-col items-center justify-center rounded border font-code text-xs ui-transition ${cellClass}`}
-                      >
-                        <span className="text-[9px] opacity-75">
-                          {r},{c}
-                        </span>
-                        <span className="text-xs font-bold tabular-nums">{val}</span>
-                      </button>
-                    );
-                  })
-                )}
-              </div>
-            </div>
-
-            <div className="lg:col-span-6 space-y-3">
-              <div className="rail-well p-3 space-y-2">
-                <div className="text-xs font-bold text-white">
-                  ({sr},{sc}) 命中：
-                  <span className="ml-1 font-code text-[#4ADE80]">
-                    {neighborHits.filter((h) => h.val === 1).length}
-                  </span>
-                </div>
-                <div className="grid grid-cols-2 gap-1.5">
-                  {neighborHits.map((h) => (
-                    <div
-                      key={h.label}
-                      className={`rounded border px-2.5 py-1.5 text-xs ${
-                        h.val === 1
-                          ? "border-[#22B14C]/55 bg-[#22B14C]/15 text-[#4ADE80]"
-                          : "border-white/15 bg-[#0B1230] text-[#B8C5E0]"
-                      }`}
-                    >
-                      <div className="font-bold">{h.label}</div>
-                      <div className="font-code tabular-nums">
-                        [{h.nr}][{h.nc}] = {h.val}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              <div className="rail-well p-3">
-                <div className="grid grid-cols-3 gap-1.5 font-code text-xs text-center tabular-nums">
-                  {cellCounts.flatMap((row, rIdx) =>
-                    row.map((cnt, cIdx) => (
-                      <div
-                        key={`${rIdx}-${cIdx}`}
-                        className="rounded border border-white/15 bg-[#0B1230] py-1 text-[#B8C5E0]"
-                      >
-                        ({rIdx + 1},{cIdx + 1}): <strong className="text-white">{cnt}</strong>
-                      </div>
-                    ))
+                      return (
+                        <button
+                          key={`${r}-${c}`}
+                          type="button"
+                          disabled={!isInner}
+                          onClick={() => setSelectedCell([r, c])}
+                          className={`flex h-11 w-11 flex-col items-center justify-center rounded border font-code text-xs ui-transition ${cellClass}`}
+                        >
+                          <span className="text-[9px] opacity-75">
+                            {r},{c}
+                          </span>
+                          <span className="text-xs font-bold tabular-nums">{val}</span>
+                        </button>
+                      );
+                    })
                   )}
                 </div>
-                <div className="mt-2 text-right font-code text-xs font-bold text-[#4ADE80]">
-                  總和 = {cellCounts.flat().reduce((a, b) => a + b, 0)}
+              </div>
+
+              <div className="lg:col-span-6 space-y-3">
+                <div className="rail-well p-3 space-y-2">
+                  <div className="text-xs font-bold text-white">
+                    ({sr},{sc}) 命中：
+                    <span className="ml-1 font-code text-[#4ADE80]">
+                      {neighborHits.filter((h) => h.val === 1).length}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {neighborHits.map((h) => (
+                      <div
+                        key={h.label}
+                        className={`rounded border px-2.5 py-1.5 text-xs ${
+                          h.val === 1
+                            ? "border-[#22B14C]/55 bg-[#22B14C]/15 text-[#4ADE80]"
+                            : "border-white/15 bg-[#0B1230] text-[#B8C5E0]"
+                        }`}
+                      >
+                        <div className="font-bold">{h.label}</div>
+                        <div className="font-code tabular-nums">
+                          [{h.nr}][{h.nc}] = {h.val}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="rail-well p-3">
+                  <div className="grid grid-cols-3 gap-1.5 font-code text-xs text-center tabular-nums">
+                    {cellCounts.flatMap((row, rIdx) =>
+                      row.map((cnt, cIdx) => (
+                        <div
+                          key={`${rIdx}-${cIdx}`}
+                          className="rounded border border-white/15 bg-[#0B1230] py-1 text-[#B8C5E0]"
+                        >
+                          ({rIdx + 1},{cIdx + 1}): <strong className="text-white">{cnt}</strong>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                  <div className="mt-2 text-right font-code text-xs font-bold text-[#4ADE80]">
+                    總和 = {cellCounts.flat().reduce((a, b) => a + b, 0)}
+                  </div>
                 </div>
               </div>
             </div>
@@ -282,6 +300,11 @@ export function ArrayGridVisualizer() {
 
         {tab === "prefix" && (
           <div className="space-y-3.5">
+            <VisualizerProblemHeader
+              questions={questions}
+              officialRef="0915-Q30"
+              showCodeByDefault
+            />
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="rail-well p-3 text-xs">
                 <span className="font-code font-bold text-white">L = {leftIdx}</span>

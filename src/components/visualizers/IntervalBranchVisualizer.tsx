@@ -2,7 +2,9 @@
 
 import { useState } from "react";
 import { ShieldAlert, Sliders, Split } from "lucide-react";
+import type { PublicQuestionRecord } from "@/lib/types";
 import { PythonCodeView } from "../PythonCodeView";
+import { VisualizerProblemHeader } from "./VisualizerProblemHeader";
 
 type TabKey = "q17" | "q27" | "q29";
 
@@ -53,7 +55,11 @@ function evalWrongGrade(s: number): {
   return { grade: "F", hitLine: 10, expected };
 }
 
-export function IntervalBranchVisualizer() {
+export function IntervalBranchVisualizer({
+  questions = [],
+}: {
+  questions?: PublicQuestionRecord[];
+}) {
   const [tab, setTab] = useState<TabKey>("q17");
   const [score, setScore] = useState(74);
   const [initA, setInitA] = useState(5);
@@ -156,7 +162,13 @@ export function IntervalBranchVisualizer() {
         </div>
 
         {tab === "q17" && (
-          <div className="grid gap-4 lg:grid-cols-12">
+          <div className="space-y-4">
+            <VisualizerProblemHeader
+              questions={questions}
+              officialRef="0915-Q17"
+              showCodeByDefault={false}
+            />
+            <div className="grid gap-4 lg:grid-cols-12">
             <div className="lg:col-span-6 space-y-3.5">
               <div className="rail-well p-3.5 space-y-2.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -244,70 +256,83 @@ export function IntervalBranchVisualizer() {
                 compact
               />
             </div>
+            </div>
           </div>
         )}
 
         {tab === "q27" && (
-          <div className="grid gap-4 lg:grid-cols-12">
-            <div className="lg:col-span-6 space-y-3.5">
-              <div className="rail-well p-3.5 space-y-2">
-                <label htmlFor="init-a-slider" className="block text-xs font-bold text-white">
-                  初始值 a = <span className="font-code text-[#FF7A85]">{initA}</span>
-                </label>
-                <input
-                  id="init-a-slider"
-                  type="range"
-                  min={-5}
-                  max={15}
-                  value={initA}
-                  onChange={(e) => setInitA(Number(e.target.value))}
-                  className="rail-slider w-full"
+          <div className="space-y-4">
+            <VisualizerProblemHeader
+              questions={questions}
+              officialRef="0915-Q27"
+              showCodeByDefault={false}
+            />
+            <div className="grid gap-4 lg:grid-cols-12">
+              <div className="lg:col-span-6 space-y-3.5">
+                <div className="rail-well p-3.5 space-y-2">
+                  <label htmlFor="init-a-slider" className="block text-xs font-bold text-white">
+                    初始值 a = <span className="font-code text-[#FF7A85]">{initA}</span>
+                  </label>
+                  <input
+                    id="init-a-slider"
+                    type="range"
+                    min={-5}
+                    max={15}
+                    value={initA}
+                    onChange={(e) => setInitA(Number(e.target.value))}
+                    className="rail-slider w-full"
+                  />
+                </div>
+
+                <div className="rail-well divide-y divide-white/10 text-xs">
+                  <div className="flex items-center justify-between gap-2 p-2.5">
+                    <span className="text-[#7E91B8]">while a &lt; 10</span>
+                    <span className="font-code font-bold text-white">
+                      {loopSteps.length > 0 ? `${initA} → ${loopSteps.join(" → ")}` : `${initA}`}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2 p-2.5">
+                    <span className="text-[#7E91B8]">跳出後 (≥ 10)</span>
+                    <span className="font-code font-bold text-[#7AA4FF]">{afterWhile}</span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2 p-2.5">
+                    <span className="text-[#7E91B8]">if a &lt; 12 (+2)</span>
+                    <span className="font-code font-bold text-[#FFD452]">
+                      {afterStep2} {entersIf12 ? "(+2)" : "(未觸發)"}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2 p-2.5">
+                    <span className="text-[#7E91B8]">if a &lt; 11</span>
+                    <span
+                      className={`font-code font-bold ${
+                        entersIf11 ? "text-[#FF7A85]" : "text-[#4ADE80]"
+                      }`}
+                    >
+                      {entersIf11 ? "True" : `False (${afterStep2} ≥ 12)`}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="lg:col-span-6">
+                <PythonCodeView
+                  code={DEADCODE_CODE}
+                  deadLines={[7]}
+                  caption="第 7 行 a = 5 永遠不可達"
+                  compact
                 />
               </div>
-
-              <div className="rail-well divide-y divide-white/10 text-xs">
-                <div className="flex items-center justify-between gap-2 p-2.5">
-                  <span className="text-[#7E91B8]">while a &lt; 10</span>
-                  <span className="font-code font-bold text-white">
-                    {loopSteps.length > 0 ? `${initA} → ${loopSteps.join(" → ")}` : `${initA}`}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between gap-2 p-2.5">
-                  <span className="text-[#7E91B8]">跳出後 (≥ 10)</span>
-                  <span className="font-code font-bold text-[#7AA4FF]">{afterWhile}</span>
-                </div>
-                <div className="flex items-center justify-between gap-2 p-2.5">
-                  <span className="text-[#7E91B8]">if a &lt; 12 (+2)</span>
-                  <span className="font-code font-bold text-[#FFD452]">
-                    {afterStep2} {entersIf12 ? "(+2)" : "(未觸發)"}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between gap-2 p-2.5">
-                  <span className="text-[#7E91B8]">if a &lt; 11</span>
-                  <span
-                    className={`font-code font-bold ${
-                      entersIf11 ? "text-[#FF7A85]" : "text-[#4ADE80]"
-                    }`}
-                  >
-                    {entersIf11 ? "True" : `False (${afterStep2} ≥ 12)`}
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            <div className="lg:col-span-6">
-              <PythonCodeView
-                code={DEADCODE_CODE}
-                deadLines={[7]}
-                caption="第 7 行 a = 5 永遠不可達"
-                compact
-              />
             </div>
           </div>
         )}
 
         {tab === "q29" && (
           <div className="space-y-3.5">
+            <VisualizerProblemHeader
+              questions={questions}
+              officialRef="0915-Q29"
+              showCodeByDefault={false}
+            />
             <div className="flex flex-wrap items-center gap-2">
               <span className="font-code text-xs text-[#7E91B8]">測資 A:</span>
               {(Object.keys(datasets) as Array<"inc" | "mix" | "dec">).map((key) => (

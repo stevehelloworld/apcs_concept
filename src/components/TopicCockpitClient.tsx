@@ -7,7 +7,9 @@ import {
   ArrowRight,
   ChevronLeft,
   ChevronRight,
+  FlaskConical,
   HelpCircle,
+  ShieldAlert,
   Terminal,
   X,
 } from "lucide-react";
@@ -19,46 +21,33 @@ import type {
   TopicSummary,
   UserRole,
 } from "@/lib/types";
-import { ConceptDeckClient } from "./ConceptDeckClient";
+import { ConceptTeachSlideView } from "./ConceptTeachSlideView";
+import { ConceptTraceView } from "./ConceptTraceView";
 import { PitfallCompareClient } from "./PitfallCompareClient";
 import { PracticeQuestionCard } from "./PracticeQuestionCard";
 import { TopicVisualizerHost } from "./visualizers/TopicVisualizerHost";
 
-export type CockpitStage = "recon" | "concepts" | "pitfalls" | "practice";
-
-const VALID_STAGES: CockpitStage[] = ["recon", "concepts", "pitfalls", "practice"];
+export type CockpitStage = "concepts" | "trace" | "lab" | "practice";
 
 const STAGE_META: Array<{
   key: CockpitStage;
-  num: string;
+  stepNum: string;
   label: string;
-  beacon: string;
+  shortNext: string;
 }> = [
-  {
-    key: "recon",
-    num: "1",
-    label: "互動勘查",
-    beacon: "STEP 1/4 · 互動勘查 — 調整參數或按執行模擬，先讓全班親眼看見問題現象",
-  },
-  {
-    key: "concepts",
-    num: "2",
-    label: "觀念追蹤",
-    beacon: "STEP 2/4 · 觀念追蹤 — 先猜結果，按 → 單步執行，按 R 揭曉心法與口訣",
-  },
-  {
-    key: "pitfalls",
-    num: "3",
-    label: "地雷對照",
-    beacon: "STEP 3/4 · 地雷對照 — 先請學生找出左圖錯誤行，再揭曉修正寫法與原因",
-  },
-  {
-    key: "practice",
-    num: "4",
-    label: "隨堂實戰",
-    beacon: "STEP 4/4 · 隨堂實戰 — 投影選題討論，點「課堂揭曉解析」或按 R 進入追蹤",
-  },
+  { key: "concepts", stepNum: "①", label: "講觀念", shortNext: "看程式碼追蹤" },
+  { key: "trace", stepNum: "②", label: "看追蹤", shortNext: "互動實驗與例題" },
+  { key: "lab", stepNum: "③", label: "互動實驗", shortNext: "帶做本線考題" },
+  { key: "practice", stepNum: "④", label: "帶做題", shortNext: "完整題庫練習" },
 ];
+
+function resolveStage(raw?: string): { stage: CockpitStage; labMode: "sim" | "pitfall" } {
+  if (raw === "trace") return { stage: "trace", labMode: "sim" };
+  if (raw === "lab" || raw === "recon") return { stage: "lab", labMode: "sim" };
+  if (raw === "pitfalls") return { stage: "lab", labMode: "pitfall" };
+  if (raw === "practice") return { stage: "practice", labMode: "sim" };
+  return { stage: "concepts", labMode: "sim" };
+}
 
 interface TopicCockpitClientProps {
   topic: TopicRecord;
@@ -79,15 +68,14 @@ export function TopicCockpitClient({
   theme,
   conceptLessons,
   syllabusTags,
-  initialStage = "recon",
+  initialStage = "concepts",
   isLoggedIn,
   userRole,
 }: TopicCockpitClientProps) {
-  const safeInitial: CockpitStage = VALID_STAGES.includes(initialStage as CockpitStage)
-    ? (initialStage as CockpitStage)
-    : "recon";
-
-  const [stage, setStage] = useState<CockpitStage>(safeInitial);
+  const resolved = resolveStage(initialStage);
+  const [stage, setStage] = useState<CockpitStage>(resolved.stage);
+  const [labMode, setLabMode] = useState<"sim" | "pitfall">(resolved.labMode);
+  const [lessonIdx, setLessonIdx] = useState(0);
   const [showBriefing, setShowBriefing] = useState(false);
   const [practiceSource, setPracticeSource] = useState<"all" | "official" | "mock">(
     "all"
@@ -95,9 +83,9 @@ export function TopicCockpitClient({
   const [practiceIdx, setPracticeIdx] = useState(0);
 
   useEffect(() => {
-    if (VALID_STAGES.includes(initialStage as CockpitStage)) {
-      setStage(initialStage as CockpitStage);
-    }
+    const next = resolveStage(initialStage);
+    setStage(next.stage);
+    setLabMode(next.labMode);
   }, [initialStage]);
 
   useEffect(() => {
@@ -143,19 +131,32 @@ export function TopicCockpitClient({
   const activePracticeQ = filteredQuestions[safePracticeIdx] ?? null;
 
   const stageIndex = STAGE_META.findIndex((s) => s.key === stage);
-  const activeMeta = STAGE_META[stageIndex] ?? STAGE_META[0];
+  const prevStageMeta = stageIndex > 0 ? STAGE_META[stageIndex - 1] : null;
   const nextStageMeta =
     stageIndex >= 0 && stageIndex < STAGE_META.length - 1
       ? STAGE_META[stageIndex + 1]
       : null;
 
+  function handleJumpToRef(officialRef: string) {
+    const targetUpper = officialRef.trim().toUpperCase();
+    const foundIdx = questions.findIndex(
+      (q) => (q.official_ref ?? "").toUpperCase() === targetUpper
+    );
+    setPracticeSource("all");
+    if (foundIdx >= 0) {
+      setPracticeIdx(foundIdx);
+    } else {
+      setPracticeIdx(0);
+    }
+    setStage("practice");
+  }
+
   return (
-    <div className="mx-auto max-w-[1520px] px-3 sm:px-5 py-3.5 space-y-3">
-      {/* Compact Single-Row Mission Header */}
+    <div className="mx-auto max-w-[1520px] px-3 sm:px-5 py-3.5 space-y-4">
+      {/* Single Clean Top Course Bar */}
       <header className="rail-frame overflow-hidden">
         <div className="h-1 w-full" style={{ backgroundColor: theme.hex }} />
         <div className="flex flex-wrap items-center justify-between gap-2.5 px-3.5 py-2.5 sm:px-4">
-          {/* Left: Line Badge + Concise Topic Title */}
           <div className="flex items-center gap-2.5 min-w-0">
             <span
               data-on-light-accent={
@@ -172,9 +173,8 @@ export function TopicCockpitClient({
             </h1>
           </div>
 
-          {/* Center: 4-Stage Projection Stepper */}
           <nav
-            aria-label="課程教學階段切換"
+            aria-label="課程教學步驟"
             className="rail-well inline-flex flex-wrap items-center gap-1 p-1"
           >
             {STAGE_META.map((item) => {
@@ -185,7 +185,7 @@ export function TopicCockpitClient({
                   type="button"
                   onClick={() => setStage(item.key)}
                   aria-current={active ? "step" : undefined}
-                  className={`inline-flex items-center gap-1.5 rounded px-2.5 py-1 text-xs sm:text-sm font-bold ui-transition ${
+                  className={`inline-flex items-center gap-1 rounded px-3 py-1 text-xs sm:text-sm font-bold ui-transition ${
                     active ? "" : "text-[#B8C5E0] hover:text-white"
                   }`}
                   style={
@@ -194,70 +194,92 @@ export function TopicCockpitClient({
                       : undefined
                   }
                 >
-                  <span className="font-code text-xs opacity-80">{item.num}</span>
+                  <span>{item.stepNum}</span>
                   <span>{item.label}</span>
                 </button>
               );
             })}
           </nav>
 
-          {/* Right: Briefing ? + Next Stage */}
-          <div className="flex items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={() => setShowBriefing(true)}
-              aria-label="課程簡報與快速鍵說明"
-              className="rail-btn inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-bold"
-            >
-              <HelpCircle className="h-3.5 w-3.5 text-[#14B8C4]" strokeWidth={2.2} />
-              <span className="hidden sm:inline">簡報</span>
-            </button>
-
-            {nextStageMeta ? (
-              <button
-                type="button"
-                onClick={() => setStage(nextStageMeta.key)}
-                className="rail-btn-primary inline-flex items-center gap-1 px-3 py-1.5 text-xs font-bold"
-              >
-                <span>{nextStageMeta.label}</span>
-                <ArrowRight className="h-3.5 w-3.5" strokeWidth={2.2} />
-              </button>
-            ) : (
-              <Link
-                href={`/practice?topic=${topic.slug}`}
-                className="rail-btn-primary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold"
-              >
-                <Terminal className="h-3.5 w-3.5" strokeWidth={2.2} />
-                <span>全部題庫</span>
-              </Link>
-            )}
-          </div>
+          <button
+            type="button"
+            onClick={() => setShowBriefing(true)}
+            aria-label="課程簡報與快捷鍵說明"
+            className="rail-btn inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-bold shrink-0"
+          >
+            <HelpCircle className="h-3.5 w-3.5 text-[#14B8C4]" strokeWidth={2.2} />
+            <span className="hidden sm:inline">簡報</span>
+          </button>
         </div>
       </header>
 
-      {/* Single-Line StepBeacon Focus Banner */}
-      <div className="rail-well px-3.5 py-2 font-code text-xs font-bold text-[#B8C5E0]">
-        {activeMeta.beacon}
-      </div>
-
-      {/* ONLY One Active Stage Mounted on Screen */}
-      {stage === "recon" && <TopicVisualizerHost type={topic.visualizer_type} />}
-
+      {/* Stage 1: Whiteboard Concept Slides */}
       {stage === "concepts" && (
-        <ConceptDeckClient
+        <ConceptTeachSlideView
           theme={theme}
           lessons={conceptLessons}
+          lessonIdx={lessonIdx}
+          onSelectLesson={setLessonIdx}
           cmsConcepts={topic.core_concepts}
+          onJumpToRef={handleJumpToRef}
         />
       )}
 
-      {stage === "pitfalls" && (
-        <PitfallCompareClient pitfalls={topic.pitfalls} />
+      {/* Stage 2: Guided Line-by-Line Execution Trace */}
+      {stage === "trace" && (
+        <ConceptTraceView
+          lessons={conceptLessons}
+          lessonIdx={lessonIdx}
+          onSelectLesson={setLessonIdx}
+        />
       )}
 
+      {/* Stage 3: Interactive Visualizer (with full APCS Problem) & Pitfalls */}
+      {stage === "lab" && (
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="rail-well inline-flex gap-1 p-1">
+              <button
+                type="button"
+                onClick={() => setLabMode("sim")}
+                className={`inline-flex items-center gap-1.5 rounded px-3 py-1 text-xs sm:text-sm font-bold ui-transition ${
+                  labMode === "sim"
+                    ? "bg-white text-[#0B1230]"
+                    : "text-[#B8C5E0] hover:text-white"
+                }`}
+              >
+                <FlaskConical className="h-3.5 w-3.5" strokeWidth={2} />
+                <span>互動模擬（附原題）</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setLabMode("pitfall")}
+                className={`inline-flex items-center gap-1.5 rounded px-3 py-1 text-xs sm:text-sm font-bold ui-transition ${
+                  labMode === "pitfall"
+                    ? "bg-[#E21D2D] text-white"
+                    : "text-[#B8C5E0] hover:text-white"
+                }`}
+              >
+                <ShieldAlert className="h-3.5 w-3.5" strokeWidth={2} />
+                <span>地雷對照 A/B ({topic.pitfalls.length})</span>
+              </button>
+            </div>
+          </div>
+
+          {labMode === "sim" ? (
+            <TopicVisualizerHost
+              type={topic.visualizer_type}
+              questions={questions}
+            />
+          ) : (
+            <PitfallCompareClient pitfalls={topic.pitfalls} />
+          )}
+        </div>
+      )}
+
+      {/* Stage 4: Classroom Guided Question Practice */}
       {stage === "practice" && (
         <div className="space-y-3">
-          {/* Compact Question Switcher Toolbar */}
           <div className="rail-frame flex flex-wrap items-center justify-between gap-2.5 px-3.5 py-2.5">
             <div className="flex flex-wrap items-center gap-1.5">
               {[
@@ -341,14 +363,61 @@ export function TopicCockpitClient({
         </div>
       )}
 
-      {/* Guided Briefing / Syllabus Modal (z-[80]) */}
+      {/* Guided Bottom Flow Bar */}
+      <footer className="rail-well flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+        {prevStageMeta ? (
+          <button
+            type="button"
+            onClick={() => setStage(prevStageMeta.key)}
+            className="rail-btn inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs sm:text-sm font-bold"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" strokeWidth={2.2} />
+            <span>
+              上一步：{prevStageMeta.stepNum} {prevStageMeta.label}
+            </span>
+          </button>
+        ) : (
+          <Link
+            href="/topics"
+            className="rail-btn inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs sm:text-sm font-bold"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" strokeWidth={2} />
+            <span>返回路線總覽</span>
+          </Link>
+        )}
+
+        <div className="font-code text-xs font-bold text-[#7E91B8] hidden sm:block">
+          步驟 {stageIndex + 1} / {STAGE_META.length}
+        </div>
+
+        {nextStageMeta ? (
+          <button
+            type="button"
+            onClick={() => setStage(nextStageMeta.key)}
+            className="rail-btn-primary inline-flex items-center gap-1.5 px-4 py-2 text-xs sm:text-sm font-bold"
+          >
+            <span>下一步：{STAGE_META[stageIndex]?.shortNext}</span>
+            <ArrowRight className="h-3.5 w-3.5" strokeWidth={2.2} />
+          </button>
+        ) : (
+          <Link
+            href={`/practice?topic=${topic.slug}`}
+            className="rail-btn-primary inline-flex items-center gap-1.5 px-4 py-2 text-xs sm:text-sm font-bold"
+          >
+            <Terminal className="h-3.5 w-3.5" strokeWidth={2.2} />
+            <span>進入完整刷題台</span>
+          </Link>
+        )}
+      </footer>
+
+      {/* Course Briefing & Shortcuts Modal (z-[80]) */}
       {showBriefing && (
         <div
           className="fixed inset-0 z-[80] flex items-center justify-center bg-black/60 p-4 backdrop-blur-[2px]"
           onClick={() => setShowBriefing(false)}
           role="dialog"
           aria-modal="true"
-          aria-label="課程簡報與檢核資訊"
+          aria-label="課程簡報與快速鍵說明"
         >
           <div
             onClick={(e) => e.stopPropagation()}
@@ -397,9 +466,10 @@ export function TopicCockpitClient({
             </div>
 
             <div className="rail-well p-3 space-y-1 font-code text-xs text-[#B8C5E0]">
-              <div className="font-bold text-white">投影快捷鍵</div>
-              <div>← / → ：單步前進或後退（觀念追蹤）</div>
-              <div>R ：揭曉或收合口訣／修正寫法／題目詳解</div>
+              <div className="font-bold text-white">教學節奏與快捷鍵</div>
+              <div>流程：① 講觀念 → ② 看追蹤 → ③ 互動實驗 → ④ 帶做題</div>
+              <div>← / → ：單步前進或後退（看追蹤）</div>
+              <div>R ：揭曉或收合地雷修正／考題解析</div>
               <div>Shift + G ：隨時開啟課堂速跳與題號搜尋</div>
             </div>
 

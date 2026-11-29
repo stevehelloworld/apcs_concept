@@ -594,7 +594,7 @@ export function TransitNetworkMap({
                 className="rail-btn-cobalt inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs sm:text-sm font-bold"
               >
                 <Presentation className="h-3.5 w-3.5" strokeWidth={2.2} />
-                <span>開始本課投影</span>
+                <span>開始本課教學</span>
               </Link>
               <Link
                 href={`/practice?qid=${selectedStation.id}`}

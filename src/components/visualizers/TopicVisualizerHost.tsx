@@ -1,25 +1,31 @@
 "use client";
 
-import type { VisualizerType } from "@/lib/types";
+import type { PublicQuestionRecord, VisualizerType } from "@/lib/types";
 import { AlgoRaceVisualizer } from "./AlgoRaceVisualizer";
 import { ArrayGridVisualizer } from "./ArrayGridVisualizer";
 import { IntervalBranchVisualizer } from "./IntervalBranchVisualizer";
 import { RangeLoopVisualizer } from "./RangeLoopVisualizer";
 import { RecursionStackVisualizer } from "./RecursionStackVisualizer";
 
-export function TopicVisualizerHost({ type }: { type: VisualizerType }) {
+export function TopicVisualizerHost({
+  type,
+  questions = [],
+}: {
+  type: VisualizerType;
+  questions?: PublicQuestionRecord[];
+}) {
   switch (type) {
     case "interval-branch":
-      return <IntervalBranchVisualizer />;
+      return <IntervalBranchVisualizer questions={questions} />;
     case "range-loop":
-      return <RangeLoopVisualizer />;
+      return <RangeLoopVisualizer questions={questions} />;
     case "array-grid":
-      return <ArrayGridVisualizer />;
+      return <ArrayGridVisualizer questions={questions} />;
     case "recursion-stack":
-      return <RecursionStackVisualizer />;
+      return <RecursionStackVisualizer questions={questions} />;
     case "algo-race":
-      return <AlgoRaceVisualizer />;
+      return <AlgoRaceVisualizer questions={questions} />;
     default:
-      return <IntervalBranchVisualizer />;
+      return <IntervalBranchVisualizer questions={questions} />;
   }
 }

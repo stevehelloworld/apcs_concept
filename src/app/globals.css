@@ -264,6 +264,21 @@ input[type="range"].rail-slider::-moz-range-thumb {
     grid-template-columns: minmax(0, 1.24fr) minmax(300px, 0.86fr);
     align-items: start;
   }
+
+  .cockpit-2col-question {
+    display: grid;
+    gap: 1.25rem;
+    grid-template-columns: minmax(0, 0.96fr) minmax(0, 1.14fr);
+    align-items: start;
+  }
+}
+
+@media (max-width: 819px) {
+  .cockpit-2col-question {
+    display: grid;
+    gap: 1rem;
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 html[data-scale="large"] {
@@ -417,6 +432,7 @@ html[data-theme="bright"] .bg-\[\#070C22\]\/95 {
 }
 
 html[data-theme="bright"] .bg-\[\#0B1230\],
+html[data-theme="bright"] .bg-\[\#0B1230\]\/75,
 html[data-theme="bright"] .bg-\[\#0B1230\]\/90,
 html[data-theme="bright"] .bg-\[\#0B1230\]\/95 {
   background-color: #FFFFFF;

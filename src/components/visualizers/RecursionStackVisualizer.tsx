@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import { AlertTriangle, GitBranch, Layers } from "lucide-react";
+import type { PublicQuestionRecord } from "@/lib/types";
+import { VisualizerProblemHeader } from "./VisualizerProblemHeader";
 
 type RecTab = "q8" | "q11" | "q16";
 
@@ -15,7 +17,11 @@ const Q8_EVENTS = [
   { stack: ["f1(1)"], phase: "回程", action: "回 f1(1) 印 1 完成", output: ["1", "3", "2", "4", "2", "3", "1"] },
 ];
 
-export function RecursionStackVisualizer() {
+export function RecursionStackVisualizer({
+  questions = [],
+}: {
+  questions?: PublicQuestionRecord[];
+}) {
   const [tab, setTab] = useState<RecTab>("q8");
   const [q8Step, setQ8Step] = useState(0);
   const [q11Fix, setQ11Fix] = useState(false);
@@ -93,6 +99,11 @@ export function RecursionStackVisualizer() {
 
         {tab === "q8" && (
           <div className="space-y-3.5">
+            <VisualizerProblemHeader
+              questions={questions}
+              officialRef="0915-Q8"
+              showCodeByDefault
+            />
             <div className="rail-well flex flex-wrap items-center justify-between gap-2.5 p-2.5">
               <div className="flex items-center gap-2 font-code text-xs">
                 <span className="font-bold text-[#FFD452] tabular-nums">
@@ -184,6 +195,11 @@ export function RecursionStackVisualizer() {
 
         {tab === "q11" && (
           <div className="space-y-3.5">
+            <VisualizerProblemHeader
+              questions={questions}
+              officialRef="0915-Q11"
+              showCodeByDefault
+            />
             <div className="flex flex-wrap items-center justify-between gap-2.5">
               <div className="flex gap-1.5">
                 <button
@@ -253,6 +269,11 @@ export function RecursionStackVisualizer() {
 
         {tab === "q16" && (
           <div className="space-y-3.5">
+            <VisualizerProblemHeader
+              questions={questions}
+              officialRef="0915-Q16"
+              showCodeByDefault
+            />
             <div className="flex flex-wrap items-center gap-1.5">
               <span className="font-code text-xs text-[#7E91B8]">條件:</span>
               {([3, 2, 1, 0] as const).map((condVal) => (

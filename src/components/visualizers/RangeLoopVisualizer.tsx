@@ -2,9 +2,15 @@
 
 import { useState } from "react";
 import { Grid3X3, Ruler } from "lucide-react";
+import type { PublicQuestionRecord } from "@/lib/types";
 import { PythonCodeView } from "../PythonCodeView";
+import { VisualizerProblemHeader } from "./VisualizerProblemHeader";
 
-export function RangeLoopVisualizer() {
+export function RangeLoopVisualizer({
+  questions = [],
+}: {
+  questions?: PublicQuestionRecord[];
+}) {
   const [tab, setTab] = useState<"ruler" | "pyramid">("ruler");
   const [start, setStart] = useState(0);
   const [stop, setStop] = useState(100);
@@ -74,6 +80,11 @@ export function RangeLoopVisualizer() {
 
         {tab === "ruler" && (
           <div className="space-y-3.5">
+            <VisualizerProblemHeader
+              questions={questions}
+              officialRef="0915-Q26"
+              showCodeByDefault
+            />
             <div className="flex flex-wrap items-center gap-1.5">
               <button
                 type="button"
@@ -186,67 +197,74 @@ export function RangeLoopVisualizer() {
         )}
 
         {tab === "pyramid" && (
-          <div className="grid gap-4 lg:grid-cols-12">
-            <div className="lg:col-span-6 space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => setUseFixedPyramid(false)}
-                    className={`rounded px-2.5 py-1 font-code text-xs font-bold ui-transition ${
-                      !useFixedPyramid
-                        ? "bg-[#E21D2D] text-white"
-                        : "border border-white/20 text-[#B8C5E0]"
-                    }`}
-                  >
-                    m = m + 1
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setUseFixedPyramid(true)}
-                    className={`rounded px-2.5 py-1 font-code text-xs font-bold ui-transition ${
-                      useFixedPyramid
-                        ? "bg-[#168A3B] text-white"
-                        : "border border-white/20 text-[#B8C5E0]"
-                    }`}
-                  >
-                    m = m + 2 (正解)
-                  </button>
+          <div className="space-y-3.5">
+            <VisualizerProblemHeader
+              questions={questions}
+              officialRef="0915-Q5"
+              showCodeByDefault={false}
+            />
+            <div className="grid gap-4 lg:grid-cols-12">
+              <div className="lg:col-span-6 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setUseFixedPyramid(false)}
+                      className={`rounded px-2.5 py-1 font-code text-xs font-bold ui-transition ${
+                        !useFixedPyramid
+                          ? "bg-[#E21D2D] text-white"
+                          : "border border-white/20 text-[#B8C5E0]"
+                      }`}
+                    >
+                      m = m + 1
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setUseFixedPyramid(true)}
+                      className={`rounded px-2.5 py-1 font-code text-xs font-bold ui-transition ${
+                        useFixedPyramid
+                          ? "bg-[#168A3B] text-white"
+                          : "border border-white/20 text-[#B8C5E0]"
+                      }`}
+                    >
+                      m = m + 2 (正解)
+                    </button>
+                  </div>
+
+                  <label className="flex items-center gap-2 text-xs font-bold text-white">
+                    <span>列</span>
+                    <input
+                      type="range"
+                      min={1}
+                      max={5}
+                      value={rowLimit}
+                      onChange={(e) => setRowLimit(Number(e.target.value))}
+                      className="rail-slider w-24"
+                    />
+                    <span className="font-code tabular-nums">{rowLimit}</span>
+                  </label>
                 </div>
 
-                <label className="flex items-center gap-2 text-xs font-bold text-white">
-                  <span>列</span>
-                  <input
-                    type="range"
-                    min={1}
-                    max={5}
-                    value={rowLimit}
-                    onChange={(e) => setRowLimit(Number(e.target.value))}
-                    className="rail-slider w-24"
-                  />
-                  <span className="font-code tabular-nums">{rowLimit}</span>
-                </label>
+                <PythonCodeView
+                  code={`k = 4\nm = 1\nfor i in range(5):\n    print(' ' * k, end = '')\n    print('*' * m)\n    k = k - 1\n    m = m + ${useFixedPyramid ? "2" : "1"}`}
+                  bugLines={useFixedPyramid ? [] : [7]}
+                  activeLine={7}
+                  compact
+                />
               </div>
 
-              <PythonCodeView
-                code={`k = 4\nm = 1\nfor i in range(5):\n    print(' ' * k, end = '')\n    print('*' * m)\n    k = k - 1\n    m = m + ${useFixedPyramid ? "2" : "1"}`}
-                bugLines={useFixedPyramid ? [] : [7]}
-                activeLine={7}
-                compact
-              />
-            </div>
-
-            <div className="lg:col-span-6 space-y-2.5">
-              <div className="rail-well p-3.5 space-y-1 font-code text-sm">
-                <div className="mb-1.5 text-[11px] text-[#7E91B8]">STDOUT</div>
-                {pyramidRows.map((r) => (
-                  <div key={r.i} className="flex items-center gap-3">
-                    <span className="w-24 text-[11px] text-[#7E91B8] tabular-nums">
-                      i={r.i} k={r.k} m={r.m}
-                    </span>
-                    <pre className="text-[#FFD452] font-bold whitespace-pre">{r.line}</pre>
-                  </div>
-                ))}
+              <div className="lg:col-span-6 space-y-2.5">
+                <div className="rail-well p-3.5 space-y-1 font-code text-sm">
+                  <div className="mb-1.5 text-[11px] text-[#7E91B8]">STDOUT</div>
+                  {pyramidRows.map((r) => (
+                    <div key={r.i} className="flex items-center gap-3">
+                      <span className="w-24 text-[11px] text-[#7E91B8] tabular-nums">
+                        i={r.i} k={r.k} m={r.m}
+                      </span>
+                      <pre className="text-[#FFD452] font-bold whitespace-pre">{r.line}</pre>
+                    </div>
+                  ))}
+                </div>
               </div>
             </div>
           </div>
