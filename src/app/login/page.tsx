@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { AlertCircle, ChevronDown, ChevronUp, KeyRound, LogIn } from "lucide-react";
+import { AlertCircle, KeyRound, LogIn } from "lucide-react";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -10,7 +10,6 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [showDemoHelp, setShowDemoHelp] = useState(false);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -67,7 +66,7 @@ export default function LoginPage() {
                 autoComplete="username"
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
-                placeholder="stu_wang / teacher_lin"
+                placeholder="請輸入學號或教師帳號"
                 className="rail-input mt-1.5 w-full px-3 py-2 font-code text-sm"
               />
             </div>
@@ -112,37 +111,6 @@ export default function LoginPage() {
             學生帳號由任課教師統一開通
           </div>
         </div>
-      </div>
-
-      {/* Collapsible test accounts */}
-      <div className="rail-frame p-3.5">
-        <button
-          type="button"
-          onClick={() => setShowDemoHelp((v) => !v)}
-          className="flex w-full items-center justify-between text-xs font-bold text-[#B8C5E0] hover:text-white"
-        >
-          <span>展示測試帳密</span>
-          {showDemoHelp ? (
-            <ChevronUp className="h-4 w-4" strokeWidth={2} />
-          ) : (
-            <ChevronDown className="h-4 w-4" strokeWidth={2} />
-          )}
-        </button>
-
-        {showDemoHelp && (
-          <div className="mt-3 space-y-2 border-t border-white/15 pt-3 font-code text-xs text-[#B8C5E0]">
-            <div>
-              <div className="font-sans font-bold text-[#4ADE80]">教師</div>
-              <div>teacher_lin / teacher123（APCS2A）</div>
-              <div>teacher_chen / teacher123（APCS99）</div>
-            </div>
-            <div>
-              <div className="font-sans font-bold text-[#FF7A85]">學生</div>
-              <div>stu_wang / student123（APCS2A）</div>
-              <div>stu_wu / student123（APCS99）</div>
-            </div>
-          </div>
-        )}
       </div>
     </div>
   );

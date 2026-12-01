@@ -237,7 +237,7 @@ export function StudentDashboardClient({ initialData }: StudentDashboardClientPr
               type="text"
               value={joinCode}
               onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
-              placeholder="班級代碼（如 APCS2A）"
+              placeholder="輸入教師提供的班級代碼"
               className="rail-input flex-1 px-3 py-1.5 font-code text-xs uppercase"
             />
             <button

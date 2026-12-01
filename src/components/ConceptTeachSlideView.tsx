@@ -24,6 +24,23 @@ interface ConceptTeachSlideViewProps {
   onJumpToRef?: (officialRef: string) => void;
 }
 
+function renderCodeOnly(text: string, keyPrefix: string) {
+  const parts = text.split(/(`[^`]+`)/g);
+  return parts.map((part, idx) => {
+    if (part.startsWith("`") && part.endsWith("`") && part.length >= 2) {
+      return (
+        <code
+          key={`${keyPrefix}-${idx}`}
+          className="mx-0.5 rounded border border-white/15 bg-[#0B1230]/75 px-1.5 py-0.5 font-code text-[0.9em] font-bold text-[#FFD452]"
+        >
+          {part.slice(1, -1)}
+        </code>
+      );
+    }
+    return <span key={`${keyPrefix}-${idx}`}>{part}</span>;
+  });
+}
+
 function renderRichInline(text: string) {
   const parts = text.split(/(`[^`]+`|\*\*[^*]+\*\*)/g);
   return parts.map((part, idx) => {
@@ -40,7 +57,7 @@ function renderRichInline(text: string) {
     if (part.startsWith("**") && part.endsWith("**") && part.length >= 4) {
       return (
         <strong key={idx} className="font-black text-white">
-          {part.slice(2, -2)}
+          {renderCodeOnly(part.slice(2, -2), `b-${idx}`)}
         </strong>
       );
     }

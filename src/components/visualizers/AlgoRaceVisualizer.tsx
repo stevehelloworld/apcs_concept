@@ -1,7 +1,8 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
-import { ArrowDown, ArrowUp, Gauge, ListOrdered, Search } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, Gauge, ListOrdered, Search } from "lucide-react";
 import type { PublicQuestionRecord } from "@/lib/types";
 import { VisualizerProblemHeader } from "./VisualizerProblemHeader";
 
@@ -136,7 +137,16 @@ export function AlgoRaceVisualizer({
             <h3 className="text-sm font-black text-white">演算法競速</h3>
           </div>
 
-          <div className="rail-well flex flex-wrap gap-1 p-0.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              href="/sorting"
+              className="rail-btn inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-bold"
+            >
+              <ArrowUpDown className="h-3.5 w-3.5 text-[#14B8C4]" strokeWidth={2.2} />
+              <span>圖解五大排序法 →</span>
+            </Link>
+
+            <div className="rail-well flex flex-wrap gap-1 p-0.5">
             <button
               type="button"
               onClick={() => setTab("search")}
@@ -173,6 +183,7 @@ export function AlgoRaceVisualizer({
               <ListOrdered className="h-3.5 w-3.5" strokeWidth={2} />
               <span>Q9 GCD</span>
             </button>
+          </div>
           </div>
         </div>
 

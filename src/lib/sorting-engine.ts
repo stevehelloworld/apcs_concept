@@ -95,8 +95,8 @@ export const SORT_PRESETS: SortPreset[] = [
   {
     key: "duplicates",
     label: "含重複值（看穩定性）",
-    hint: "[22, 14a, 30, 14b, 8] — 觀察相同值 a / b 的前後順序是否保留",
-    numbers: [22, 14, 30, 14, 8],
+    hint: "[14a, 14b, 8, 30, 22] — 穩定排序保留 14a→14b，選擇／快速排序會現場翻轉成 14b→14a",
+    numbers: [14, 14, 8, 30, 22],
   },
 ];
 
@@ -362,10 +362,10 @@ export const SORT_MIDPOINT_QUIZZES: SortMidpointQuiz[] = [
   },
   {
     id: "mq-quick",
-    prompt: "完成第 1 次對整個陣列的分區後（取尾端 13 當 pivot），得到以下陣列，這是哪一種排序？",
-    initialArr: [29, 10, 14, 37, 13],
-    midArr: [10, 13, 14, 37, 29],
-    passNote: "提示：13 左邊全 ≤ 13，13 右邊全 > 13",
+    prompt: "對初始陣列完成第 1 次 Lomuto 分區（取尾端 25 當 pivot）後得到右方結果，這是哪一種排序？",
+    initialArr: [35, 18, 28, 12, 25],
+    midArr: [18, 12, 25, 35, 28],
+    passNote: "提示：25 左側 [18, 12] 都 ≤ 25（尚未排好）、右側 [35, 28] 都 > 25（35 也不在尾端）",
     answer: "quick",
     options: [
       { id: "bubble", label: "氣泡排序 (Bubble Sort)" },
@@ -374,7 +374,7 @@ export const SORT_MIDPOINT_QUIZZES: SortMidpointQuiz[] = [
       { id: "quick", label: "快速排序 (Quick Sort)" },
     ],
     explanation:
-      "取尾端 pivot = 13 做一次 Lomuto 分區：只有 10 <= 13 留在最左，接著把 13 與 index 1 的 29 互換歸位，形成 [10] | 13 | [14, 37, 29]。",
+      "以尾端 pivot = 25 分區後，≤ 25 的 [18, 12] 集中到左邊、> 25 的 [35, 28] 留在右邊，且兩側子區間都還未排好——只有快速排序的 Partition 會出現這種結構。",
   },
 ];
 

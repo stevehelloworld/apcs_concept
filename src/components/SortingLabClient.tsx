@@ -11,6 +11,7 @@ import {
   ChevronRight,
   Lightbulb,
   Play,
+  Swords,
   Terminal,
   XCircle,
 } from "lucide-react";
@@ -23,6 +24,7 @@ import {
   type SortAlgoId,
 } from "@/lib/sorting-engine";
 import { PythonCodeView } from "./PythonCodeView";
+import { SortingRacePanel } from "./SortingRacePanel";
 import { SortingStageCanvas } from "./SortingStageCanvas";
 
 type SortStage = "concepts" | "animate" | "compare";
@@ -82,6 +84,7 @@ function renderRichInline(text: string) {
 export function SortingLabClient() {
   const [algoId, setAlgoId] = useState<SortAlgoId>("bubble");
   const [stage, setStage] = useState<SortStage>("concepts");
+  const [animateMode, setAnimateMode] = useState<"single" | "race">("single");
 
   // Stage ② Animation State
   const [presetKey, setPresetKey] = useState<string>("classic");
@@ -110,7 +113,7 @@ export function SortingLabClient() {
 
   // Auto playback loop on Stage ②
   useEffect(() => {
-    if (!isPlaying || stage !== "animate") return;
+    if (!isPlaying || stage !== "animate" || animateMode !== "single") return;
     if (safeStepIdx >= steps.length - 1) {
       setIsPlaying(false);
       return;
@@ -125,11 +128,11 @@ export function SortingLabClient() {
       });
     }, speedMs);
     return () => window.clearTimeout(timer);
-  }, [isPlaying, stage, safeStepIdx, steps.length, speedMs]);
+  }, [isPlaying, stage, animateMode, safeStepIdx, steps.length, speedMs]);
 
   // Keyboard shortcuts on Stage ②
   useEffect(() => {
-    if (stage !== "animate") return;
+    if (stage !== "animate" || animateMode !== "single") return;
     function onKeyDown(e: KeyboardEvent) {
       const target = e.target as HTMLElement | null;
       if (
@@ -161,7 +164,7 @@ export function SortingLabClient() {
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [stage, steps.length, safeStepIdx]);
+  }, [stage, animateMode, steps.length, safeStepIdx]);
 
   function handleSelectAlgo(nextAlgo: SortAlgoId) {
     setAlgoId(nextAlgo);
@@ -488,68 +491,113 @@ export function SortingLabClient() {
         </section>
       )}
 
-      {/* STAGE ②: Live Animated Bar Stage + Synchronized Python Tracing */}
+      {/* STAGE ②: Live Animated Bar Stage + Synchronized Python Tracing / Dual Race */}
       {stage === "animate" && currentStep && (
-        <section className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-          <div className="lg:col-span-7 min-w-0">
-            <SortingStageCanvas
-              algo={activeAlgo}
-              steps={steps}
-              stepIdx={safeStepIdx}
-              isPlaying={isPlaying}
-              speedMs={speedMs}
-              presetKey={presetKey}
-              customInput={customInput}
-              customError={customError}
-              onStepChange={(idx) => {
-                setIsPlaying(false);
-                setStepIdx(idx);
-              }}
-              onTogglePlay={handleTogglePlay}
-              onReset={() => {
-                setIsPlaying(false);
-                setStepIdx(0);
-              }}
-              onNextPass={handleNextPass}
-              onSpeedChange={setSpeedMs}
-              onSelectPreset={handleSelectPreset}
-              onRandomize={handleRandomize}
-              onCustomInputChange={setCustomInput}
-              onApplyCustom={handleApplyCustom}
-            />
+        <section className="space-y-4">
+          <div className="rail-frame p-2 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setAnimateMode("single")}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs sm:text-sm font-bold ui-transition ${
+                  animateMode === "single" ? "rail-btn-cobalt" : "rail-btn"
+                }`}
+              >
+                <Play className="h-3.5 w-3.5" strokeWidth={2.2} />
+                <span>單一演算法追蹤（圖解 + Python）</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setIsPlaying(false);
+                  setAnimateMode("race");
+                }}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs sm:text-sm font-bold ui-transition ${
+                  animateMode === "race" ? "rail-btn-primary" : "rail-btn"
+                }`}
+              >
+                <Swords className="h-3.5 w-3.5" strokeWidth={2.2} />
+                <span>雙演算法並排競速（同數列對決）</span>
+              </button>
+            </div>
+            <span className="hidden sm:inline font-code text-xs text-[#7E91B8] px-2">
+              {animateMode === "single"
+                ? "適合一步步對照 Python 程式碼"
+                : "同時跑兩種排序，直接比次數與穩定性"}
+            </span>
           </div>
 
-          <div className="lg:col-span-5 min-w-0 space-y-3">
-            <PythonCodeView
-              code={activeAlgo.code}
-              activeLine={currentStep.line}
-              caption={`${activeAlgo.enName} — PYTHON 3（第 ${currentStep.line} 行）`}
-            />
-
-            {/* Variable Watch Strip */}
-            <div className="rail-frame p-3.5 space-y-2">
-              <div className="flex items-center justify-between gap-2">
-                <span className="font-code text-xs font-bold text-[#7E91B8]">
-                  變數監看列 VARIABLES
-                </span>
-                <span className="font-code text-[11px] text-[#7E91B8]">
-                  鍵盤 ← / → 單步，空白鍵播放/暫停
-                </span>
+          {animateMode === "single" ? (
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+              <div className="lg:col-span-7 min-w-0">
+                <SortingStageCanvas
+                  algo={activeAlgo}
+                  steps={steps}
+                  stepIdx={safeStepIdx}
+                  isPlaying={isPlaying}
+                  speedMs={speedMs}
+                  presetKey={presetKey}
+                  customInput={customInput}
+                  customError={customError}
+                  onStepChange={(idx) => {
+                    setIsPlaying(false);
+                    setStepIdx(idx);
+                  }}
+                  onTogglePlay={handleTogglePlay}
+                  onReset={() => {
+                    setIsPlaying(false);
+                    setStepIdx(0);
+                  }}
+                  onNextPass={handleNextPass}
+                  onSpeedChange={setSpeedMs}
+                  onSelectPreset={handleSelectPreset}
+                  onRandomize={handleRandomize}
+                  onCustomInputChange={setCustomInput}
+                  onApplyCustom={handleApplyCustom}
+                />
               </div>
-              <div className="flex flex-wrap gap-2">
-                {Object.entries(currentStep.vars).map(([k, v]) => (
-                  <span
-                    key={k}
-                    className="rounded border border-white/20 bg-[#070C22] px-2.5 py-1 font-code text-xs font-bold"
-                  >
-                    <span className="text-[#7AA4FF]">{k}</span>
-                    <span className="text-[#7E91B8] mx-1">=</span>
-                    <span className="text-[#FFD452]">{String(v)}</span>
-                  </span>
-                ))}
+
+              <div className="lg:col-span-5 min-w-0 space-y-3">
+                <PythonCodeView
+                  code={activeAlgo.code}
+                  activeLine={currentStep.line}
+                  caption={`${activeAlgo.enName} — PYTHON 3（第 ${currentStep.line} 行）`}
+                />
+
+                {/* Variable Watch Strip */}
+                <div className="rail-frame p-3.5 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-code text-xs font-bold text-[#7E91B8]">
+                      變數監看列 VARIABLES
+                    </span>
+                    <span className="font-code text-[11px] text-[#7E91B8]">
+                      鍵盤 ← / → 單步，空白鍵播放/暫停
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {Object.entries(currentStep.vars).map(([k, v]) => (
+                      <span
+                        key={k}
+                        className="rounded border border-white/20 bg-[#070C22] px-2.5 py-1 font-code text-xs font-bold"
+                      >
+                        <span className="text-[#7AA4FF]">{k}</span>
+                        <span className="text-[#7E91B8] mx-1">=</span>
+                        <span className="text-[#FFD452]">{String(v)}</span>
+                      </span>
+                    ))}
+                  </div>
+                </div>
               </div>
             </div>
-          </div>
+          ) : (
+            <SortingRacePanel
+              initialLeftAlgo={algoId}
+              numbers={numbers}
+              presetKey={presetKey}
+              onSelectPreset={handleSelectPreset}
+              onRandomize={handleRandomize}
+            />
+          )}
         </section>
       )}
 
