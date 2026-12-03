@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import {
   ArrowUpDown,
+  BookOpen,
+  ClipboardCheck,
   Maximize2,
   Minimize2,
   Moon,
@@ -190,15 +192,15 @@ export function ClassroomQuickJump({
           </div>
         </section>
 
-        {/* Sorting Interactive Lab Teleport */}
+        {/* Sorting & Exam Sprint Teleport */}
         <section className="space-y-2">
           <div className="font-code text-xs font-bold text-[#7E91B8]">
-            課堂圖解專區
+            課堂工具與衝刺專區
           </div>
           <Link
             href="/sorting"
             onClick={onClose}
-            className="rail-well flex items-center justify-between gap-2 p-3 hover:bg-white/[0.04] ui-transition"
+            className="rail-well flex items-center justify-between gap-2 p-2.5 hover:bg-white/[0.04] ui-transition"
           >
             <div className="flex items-center gap-2 min-w-0">
               <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded bg-[#14B8C4] text-[#0B1230]">
@@ -210,6 +212,45 @@ export function ClassroomQuickJump({
             </div>
             <span className="font-code text-[11px] font-bold text-[#7AA4FF] shrink-0">
               /sorting
+            </span>
+          </Link>
+
+          <Link
+            href="/exam"
+            onClick={onClose}
+            className="rail-well flex items-center justify-between gap-2 p-2.5 hover:bg-white/[0.04] ui-transition"
+          >
+            <div className="flex items-center gap-2 min-w-0">
+              <span
+                data-on-accent="true"
+                className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded bg-[#E21D2D] text-white"
+              >
+                <ClipboardCheck className="h-3.5 w-3.5" strokeWidth={2.2} />
+              </span>
+              <span className="truncate text-xs font-bold text-white">
+                限時全真模擬考（25題 / 20題 / 排序小考）
+              </span>
+            </div>
+            <span className="font-code text-[11px] font-bold text-[#7AA4FF] shrink-0">
+              /exam
+            </span>
+          </Link>
+
+          <Link
+            href="/mistakes"
+            onClick={onClose}
+            className="rail-well flex items-center justify-between gap-2 p-2.5 hover:bg-white/[0.04] ui-transition"
+          >
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded bg-[#FFC20E] text-[#0B1230]">
+                <BookOpen className="h-3.5 w-3.5" strokeWidth={2.2} />
+              </span>
+              <span className="truncate text-xs font-bold text-white">
+                個人錯題本（自動彙整與重練消滅）
+              </span>
+            </div>
+            <span className="font-code text-[11px] font-bold text-[#7AA4FF] shrink-0">
+              /mistakes
             </span>
           </Link>
         </section>

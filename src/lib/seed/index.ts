@@ -8,6 +8,7 @@ import { SEED_QUESTIONS_FUNCTIONS_RECURSION } from "./q-functions-recursion";
 import { SEED_QUESTIONS_ALGORITHMS_COMPLEXITY } from "./q-algorithms-complexity";
 import { SEED_MOCK_QUESTIONS_PART1 } from "./q-mock-part1";
 import { SEED_MOCK_QUESTIONS_PART2 } from "./q-mock-part2";
+import { SEED_MOCK_QUESTIONS_SORTING } from "./q-mock-sorting";
 
 function createPasswordHash(password: string): string {
   const salt = randomBytes(16).toString("hex");
@@ -66,6 +67,7 @@ export async function syncSupplementalSeedQuestions(db: DbClient): Promise<void>
   const supplemental = [
     ...SEED_MOCK_QUESTIONS_PART1,
     ...SEED_MOCK_QUESTIONS_PART2,
+    ...SEED_MOCK_QUESTIONS_SORTING,
   ];
   const existingRows = await db.queryAll<{ official_ref: string | null }>(
     "SELECT official_ref FROM questions WHERE created_by IS NULL AND official_ref LIKE 'SIM-%'"

@@ -75,7 +75,7 @@ export function StudentDashboardClient({ initialData }: StudentDashboardClientPr
           </span>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={refreshDashboard}
@@ -84,6 +84,13 @@ export function StudentDashboardClient({ initialData }: StudentDashboardClientPr
             <RefreshCw className="h-3.5 w-3.5" strokeWidth={2} />
             <span>同步</span>
           </button>
+          <Link
+            href="/exam"
+            className="rail-btn-cobalt inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-bold"
+          >
+            <span>全真模考</span>
+            <ArrowRight className="h-3.5 w-3.5" strokeWidth={2.2} />
+          </Link>
           <Link
             href="/practice"
             className="rail-btn-primary inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-bold"
@@ -356,11 +363,10 @@ export function StudentDashboardClient({ initialData }: StudentDashboardClientPr
             待訂正站點 ({data.recentWrong.length})
           </h2>
           <Link
-            href="/practice?status=wrong"
+            href="/mistakes"
             className="rail-btn inline-flex items-center gap-1 px-3 py-1 text-xs font-bold"
           >
-            <span>專刷錯題</span>
-            <ArrowRight className="h-3.5 w-3.5" strokeWidth={2} />
+            <span>開啟個人錯題本 →</span>
           </Link>
         </div>
 

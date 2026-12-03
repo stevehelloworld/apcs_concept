@@ -251,6 +251,19 @@ export function PracticeWorkbenchClient({
 
           {!mockMode ? (
             <>
+              <Link
+                href="/mistakes"
+                className="rail-btn inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold"
+              >
+                <span>個人錯題本</span>
+              </Link>
+              <Link
+                href="/exam"
+                className="rail-btn inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold"
+              >
+                <ClipboardCheck className="h-3.5 w-3.5 text-[#FFD452]" strokeWidth={2.2} />
+                <span>全真限時模考</span>
+              </Link>
               <button
                 type="button"
                 onClick={() => handleStartMockExam(true)}

@@ -1,6 +1,10 @@
 import { getDb, hydrateQuestion, hydrateTopic, parseJsonSafe } from "./db";
 import type {
   AuthUser,
+  ExamModeId,
+  ExamPaperPayload,
+  MistakeNotebookItem,
+  MistakeNotebookPayload,
   PublicQuestionRecord,
   QuestionType,
   StudentDashboardPayload,
@@ -456,5 +460,231 @@ export async function buildStudentDashboard(
     classes,
     assignments,
     recentWrong,
+  };
+}
+
+function shuffleCopy<T>(items: T[]): T[] {
+  const arr = [...items];
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    const tmp = arr[i];
+    arr[i] = arr[j];
+    arr[j] = tmp;
+  }
+  return arr;
+}
+
+function pickBalancedByTopic(
+  pool: PublicQuestionRecord[],
+  targetTotal: number,
+  perTopicTarget: number
+): PublicQuestionRecord[] {
+  const byTopic = new Map<string, PublicQuestionRecord[]>();
+  for (const q of pool) {
+    const key = q.topic_slug ?? String(q.topic_id);
+    const list = byTopic.get(key) ?? [];
+    list.push(q);
+    byTopic.set(key, list);
+  }
+
+  const chosen: PublicQuestionRecord[] = [];
+  const chosenIds = new Set<number>();
+
+  for (const bucket of byTopic.values()) {
+    const picked = shuffleCopy(bucket).slice(0, perTopicTarget);
+    for (const q of picked) {
+      if (chosen.length >= targetTotal) break;
+      chosen.push(q);
+      chosenIds.add(q.id);
+    }
+  }
+
+  if (chosen.length < targetTotal) {
+    const remaining = shuffleCopy(pool.filter((q) => !chosenIds.has(q.id)));
+    for (const q of remaining) {
+      if (chosen.length >= targetTotal) break;
+      chosen.push(q);
+      chosenIds.add(q.id);
+    }
+  }
+
+  return shuffleCopy(chosen);
+}
+
+export async function buildExamPaper(
+  user: AuthUser | null,
+  mode: ExamModeId
+): Promise<ExamPaperPayload> {
+  if (mode === "sorting10") {
+    const pool = await queryVisibleQuestions(user, {
+      topicSlug: "algorithms-complexity",
+    });
+    const priorityRefs = new Set([
+      "SIM-19",
+      "SIM-21",
+      "SIM-22",
+      "SIM-23",
+      "SIM-24",
+      "SIM-25",
+      "SIM-26",
+    ]);
+    const priority = shuffleCopy(
+      pool.filter((q) => q.official_ref && priorityRefs.has(q.official_ref))
+    );
+    const others = shuffleCopy(
+      pool.filter((q) => !q.official_ref || !priorityRefs.has(q.official_ref))
+    );
+    const selected = [...priority, ...others].slice(0, 10);
+    return {
+      mode,
+      title: "排序與演算法 10 題小考",
+      durationMinutes: 20,
+      questions: shuffleCopy(selected),
+    };
+  }
+
+  if (mode === "mock20") {
+    const pool = await queryVisibleQuestions(user, { source: "mock" });
+    return {
+      mode,
+      title: "原創模擬 20 題專卷",
+      durationMinutes: 40,
+      questions: pickBalancedByTopic(pool, 20, 4),
+    };
+  }
+
+  const pool = await queryVisibleQuestions(user, {});
+  if (mode === "sprint20") {
+    return {
+      mode,
+      title: "檢定班 20 題衝刺卷",
+      durationMinutes: 40,
+      questions: pickBalancedByTopic(pool, 20, 4),
+    };
+  }
+
+  return {
+    mode: "full25",
+    title: "APCS 全真 25 題模考",
+    durationMinutes: 50,
+    questions: pickBalancedByTopic(pool, 25, 5),
+  };
+}
+
+export async function getStudentMistakeNotebook(
+  user: AuthUser
+): Promise<MistakeNotebookPayload> {
+  const db = await getDb();
+  const visibleQuestions = await queryVisibleQuestions(user, {});
+  const visibleMap = new Map(visibleQuestions.map((q) => [q.id, q]));
+
+  const attemptRows = await db.queryAll<{
+    id: number;
+    question_id: number;
+    selected_option: "A" | "B" | "C" | "D";
+    is_correct: number;
+    created_at: string;
+  }>(
+    `SELECT id, question_id, selected_option, is_correct, created_at
+     FROM attempts
+     WHERE user_id = ?
+     ORDER BY id ASC`,
+    [user.id]
+  );
+
+  const grouped = new Map<
+    number,
+    {
+      wrongCount: number;
+      attemptCount: number;
+      lastSelectedOption: "A" | "B" | "C" | "D";
+      lastWrongOption: "A" | "B" | "C" | "D";
+      lastIsCorrect: boolean;
+      lastAttemptAt: string;
+    }
+  >();
+
+  for (const att of attemptRows) {
+    const qid = Number(att.question_id);
+    if (!visibleMap.has(qid)) continue;
+    const isCorrect = Boolean(att.is_correct);
+    const existing = grouped.get(qid);
+    if (!existing) {
+      grouped.set(qid, {
+        wrongCount: isCorrect ? 0 : 1,
+        attemptCount: 1,
+        lastSelectedOption: att.selected_option,
+        lastWrongOption: att.selected_option,
+        lastIsCorrect: isCorrect,
+        lastAttemptAt: att.created_at,
+      });
+    } else {
+      existing.attemptCount += 1;
+      if (!isCorrect) {
+        existing.wrongCount += 1;
+        existing.lastWrongOption = att.selected_option;
+      }
+      existing.lastSelectedOption = att.selected_option;
+      existing.lastIsCorrect = isCorrect;
+      existing.lastAttemptAt = att.created_at;
+    }
+  }
+
+  const everWrongIds = Array.from(grouped.entries())
+    .filter(([, g]) => g.wrongCount > 0)
+    .map(([qid]) => qid);
+
+  const optionsByQid = new Map<
+    number,
+    Array<{ key: "A" | "B" | "C" | "D"; text: string; misconception: string }>
+  >();
+  if (everWrongIds.length > 0) {
+    const rows = await db.queryAll<Record<string, unknown>>(
+      `SELECT * FROM questions WHERE id IN (${everWrongIds.map(() => "?").join(",")})`,
+      everWrongIds
+    );
+    for (const raw of rows) {
+      const hydrated = hydrateQuestion(raw);
+      optionsByQid.set(hydrated.id, hydrated.options);
+    }
+  }
+
+  const activeMistakes: MistakeNotebookItem[] = [];
+  const clearedMistakes: MistakeNotebookItem[] = [];
+
+  for (const qid of everWrongIds) {
+    const g = grouped.get(qid)!;
+    const question = visibleMap.get(qid)!;
+    const opts = optionsByQid.get(qid) ?? [];
+    const refOpt = g.lastIsCorrect ? g.lastWrongOption : g.lastSelectedOption;
+    const matched = opts.find((o) => o.key === refOpt);
+    const item: MistakeNotebookItem = {
+      question,
+      wrongCount: g.wrongCount,
+      attemptCount: g.attemptCount,
+      lastSelectedOption: g.lastSelectedOption,
+      lastIsCorrect: g.lastIsCorrect,
+      lastAttemptAt: g.lastAttemptAt,
+      lastMisconception: matched?.misconception ?? "",
+    };
+    if (g.lastIsCorrect) {
+      clearedMistakes.push(item);
+    } else {
+      activeMistakes.push(item);
+    }
+  }
+
+  activeMistakes.sort((a, b) => b.lastAttemptAt.localeCompare(a.lastAttemptAt));
+  clearedMistakes.sort((a, b) => b.lastAttemptAt.localeCompare(a.lastAttemptAt));
+
+  const totalEverWrong = activeMistakes.length + clearedMistakes.length;
+  const clearanceRate =
+    totalEverWrong > 0 ? Math.round((clearedMistakes.length / totalEverWrong) * 100) : 100;
+
+  return {
+    activeMistakes,
+    clearedMistakes,
+    totalEverWrong,
+    clearanceRate,
   };
 }

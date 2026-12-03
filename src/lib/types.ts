@@ -388,3 +388,76 @@ export interface TeacherStudentProgressPayload {
     attempt_count: number;
   }>;
 }
+
+export type ExamModeId = "full25" | "sprint20" | "mock20" | "sorting10";
+
+export interface ExamPaperPayload {
+  mode: ExamModeId;
+  title: string;
+  durationMinutes: number;
+  questions: PublicQuestionRecord[];
+}
+
+export interface ExamGradeItem {
+  questionId: number;
+  officialRef: string | null;
+  title: string;
+  topicSlug: string;
+  topicTitle: string;
+  questionType: QuestionType;
+  difficulty: Difficulty;
+  prompt: string;
+  code: string;
+  selectedOption: "A" | "B" | "C" | "D" | null;
+  correctOption: "A" | "B" | "C" | "D";
+  isCorrect: boolean;
+  selectedMisconception: string;
+  options: OptionItem[];
+  explanation: string;
+  traceSteps: TraceStep[];
+}
+
+export interface ExamReportPayload {
+  examTitle: string;
+  totalCount: number;
+  answeredCount: number;
+  correctCount: number;
+  score100: number;
+  apcsLevel: 1 | 2 | 3 | 4 | 5;
+  apcsLevelLabel: string;
+  totalDurationSec: number;
+  avgDurationSec: number;
+  savedToHistory: boolean;
+  byTopic: Array<{
+    topicSlug: string;
+    topicTitle: string;
+    correct: number;
+    total: number;
+    accuracy: number;
+  }>;
+  byType: Array<{
+    type: QuestionType;
+    label: string;
+    correct: number;
+    total: number;
+    accuracy: number;
+  }>;
+  items: ExamGradeItem[];
+}
+
+export interface MistakeNotebookItem {
+  question: PublicQuestionRecord;
+  wrongCount: number;
+  attemptCount: number;
+  lastSelectedOption: "A" | "B" | "C" | "D";
+  lastIsCorrect: boolean;
+  lastAttemptAt: string;
+  lastMisconception: string;
+}
+
+export interface MistakeNotebookPayload {
+  activeMistakes: MistakeNotebookItem[];
+  clearedMistakes: MistakeNotebookItem[];
+  totalEverWrong: number;
+  clearanceRate: number;
+}

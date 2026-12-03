@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
   ArrowUpDown,
+  ClipboardCheck,
   Compass,
   Gauge,
   GraduationCap,
@@ -110,6 +111,7 @@ export function TopNav({ initialUser }: TopNavProps) {
     { href: "/topics", label: "路線", icon: Route, exact: false },
     { href: "/sorting", label: "排序", icon: ArrowUpDown, exact: false },
     { href: "/practice", label: "刷題", icon: Terminal, exact: false },
+    { href: "/exam", label: "模考", icon: ClipboardCheck, exact: false },
   ];
 
   if (initialUser?.role === "student") {
@@ -306,10 +308,10 @@ export function TopNav({ initialUser }: TopNavProps) {
         </div>
       </header>
 
-      {/* Mobile Fixed Bottom 5-Tab Bar */}
+      {/* Mobile Fixed Bottom 6-Tab Bar */}
       <nav
         aria-label="行動版導覽列"
-        className="md:hidden fixed bottom-0 inset-x-0 z-40 border-t border-white/25 bg-[#070C22]/95 backdrop-blur-md grid grid-cols-5 px-1 py-1.5"
+        className="md:hidden fixed bottom-0 inset-x-0 z-40 border-t border-white/25 bg-[#070C22]/95 backdrop-blur-md grid grid-cols-6 px-0.5 py-1.5"
       >
         {mobileTabs.map((item) => {
           const Icon = item.icon;

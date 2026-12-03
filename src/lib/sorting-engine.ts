@@ -76,7 +76,7 @@ export interface SortMidpointQuiz {
 export const SORT_PRESETS: SortPreset[] = [
   {
     key: "classic",
-    label: "經典課堂（SIM-17）",
+    label: "經典課堂（SIM-19）",
     hint: "[29, 10, 14, 37, 13] — 對應題庫插入排序中期狀態題",
     numbers: [29, 10, 14, 37, 13],
   },
@@ -197,7 +197,7 @@ export const SORT_ALGORITHMS: SortAlgoMeta[] = [
       "遇到 `a[j] <= key` 或撞到左邊界就停下，把 `key` 放進空出來的 `a[j+1]`。",
       "如果資料本來就快排好了，`while` 幾乎不往左推，只要 `O(n)` 就能完成。",
     ],
-    memoryRule: "考 SIM-17「range(1, 4) 執行 3 輪後」：看前 4 格已經互相排好，第 5 格的 13 還在原地沒動！",
+    memoryRule: "考 SIM-19「range(1, 4) 執行 3 輪後」：看前 4 格已經互相排好，第 5 格的 13 還在原地沒動！",
     passSnapshots: [
       { label: "初始陣列", arr: "[29, 10, 14, 37, 13]", highlight: "把 [29] 視為左手已排序 1 張牌" },
       { label: "i = 1 (key=10)", arr: "[10, 29, 14, 37, 13]", highlight: "前 2 格有序 [10, 29]；右側 14, 37, 13 不動" },

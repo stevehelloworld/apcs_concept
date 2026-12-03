@@ -830,7 +830,7 @@ export function SortingLabClient() {
           {/* Topic & Practice Cross-Links */}
           <div className="rail-frame p-4 flex flex-wrap items-center justify-between gap-3">
             <div className="text-xs sm:text-sm text-[#B8C5E0]">
-              看完排序圖解，可回到路線教材或直接刷排序與效能實戰題（含 <span className="font-code font-bold text-white">SIM-17</span> 插入排序中期狀態題）。
+              看完排序圖解，可回到路線教材或直接刷排序與效能實戰題（含 <span className="font-code font-bold text-white">SIM-19</span> 插入排序中期狀態題與 <span className="font-code font-bold text-white">SIM-21..26</span>）。
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <Link
