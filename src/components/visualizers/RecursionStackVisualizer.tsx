@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { AlertTriangle, GitBranch, Layers } from "lucide-react";
 import type { PublicQuestionRecord } from "@/lib/types";
@@ -57,7 +58,16 @@ export function RecursionStackVisualizer({
             <h3 className="text-sm font-black text-white">遞迴堆疊與建表</h3>
           </div>
 
-          <div className="rail-well flex flex-wrap gap-1 p-0.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              href="/recursion"
+              className="rail-btn inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-bold"
+            >
+              <GitBranch className="h-3.5 w-3.5 text-[#FFD452]" strokeWidth={2.2} />
+              <span>圖解遞迴呼叫樹 →</span>
+            </Link>
+
+            <div className="rail-well flex flex-wrap gap-1 p-0.5">
             <button
               type="button"
               onClick={() => setTab("q8")}
@@ -94,6 +104,7 @@ export function RecursionStackVisualizer({
               <GitBranch className="h-3.5 w-3.5" strokeWidth={2} />
               <span>Q16 建表</span>
             </button>
+          </div>
           </div>
         </div>
 

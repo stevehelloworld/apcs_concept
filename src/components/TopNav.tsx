@@ -13,6 +13,7 @@ import {
   LogOut,
   Map as MapIcon,
   Moon,
+  PenTool,
   Route,
   ShieldCheck,
   Sun,
@@ -22,6 +23,7 @@ import {
 } from "lucide-react";
 import type { AuthUser } from "@/lib/types";
 import { ClassroomQuickJump } from "./ClassroomQuickJump";
+import { ProjectorPenOverlay } from "./ProjectorPenOverlay";
 
 interface TopNavProps {
   initialUser: AuthUser | null;
@@ -32,6 +34,7 @@ export function TopNav({ initialUser }: TopNavProps) {
   const router = useRouter();
   const [loggingOut, setLoggingOut] = useState(false);
   const [quickJumpOpen, setQuickJumpOpen] = useState(false);
+  const [penOpen, setPenOpen] = useState(false);
   const [themeMode, setThemeMode] = useState<"dark" | "bright">("dark");
   const [scaleMode, setScaleMode] = useState<"standard" | "large">("standard");
 
@@ -56,6 +59,9 @@ export function TopNav({ initialUser }: TopNavProps) {
       if (e.shiftKey && !e.metaKey && !e.ctrlKey && e.key.toLowerCase() === "g") {
         e.preventDefault();
         setQuickJumpOpen((prev) => !prev);
+      } else if (e.shiftKey && !e.metaKey && !e.ctrlKey && e.key.toLowerCase() === "d") {
+        e.preventDefault();
+        setPenOpen((prev) => !prev);
       }
     }
     window.addEventListener("keydown", handleKeyDown);
@@ -259,6 +265,20 @@ export function TopNav({ initialUser }: TopNavProps) {
 
             <button
               type="button"
+              onClick={() => setPenOpen((prev) => !prev)}
+              aria-pressed={penOpen}
+              aria-label="開啟課堂投影螢幕畫筆"
+              title="螢幕畫筆 (Shift+D)"
+              className={`inline-flex items-center gap-1 px-2 py-1 font-code text-xs font-bold ui-transition ${
+                penOpen ? "rail-btn-cobalt" : "rail-btn"
+              }`}
+            >
+              <PenTool className="h-3.5 w-3.5" strokeWidth={2.2} />
+              <span className="hidden lg:inline">畫筆</span>
+            </button>
+
+            <button
+              type="button"
               onClick={() => setQuickJumpOpen(true)}
               aria-label="開啟課堂速跳控台"
               title="課堂速跳 (Shift+G)"
@@ -345,6 +365,12 @@ export function TopNav({ initialUser }: TopNavProps) {
         onToggleTheme={toggleTheme}
         scaleMode={scaleMode}
         onToggleScale={toggleScale}
+      />
+
+      <ProjectorPenOverlay
+        open={penOpen}
+        onClose={() => setPenOpen(false)}
+        themeMode={themeMode}
       />
     </>
   );

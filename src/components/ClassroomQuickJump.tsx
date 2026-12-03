@@ -6,6 +6,7 @@ import {
   ArrowUpDown,
   BookOpen,
   ClipboardCheck,
+  GitBranch,
   Maximize2,
   Minimize2,
   Moon,
@@ -212,6 +213,24 @@ export function ClassroomQuickJump({
             </div>
             <span className="font-code text-[11px] font-bold text-[#7AA4FF] shrink-0">
               /sorting
+            </span>
+          </Link>
+
+          <Link
+            href="/recursion"
+            onClick={onClose}
+            className="rail-well flex items-center justify-between gap-2 p-2.5 hover:bg-white/[0.04] ui-transition"
+          >
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded bg-[#FFC20E] text-[#0B1230]">
+                <GitBranch className="h-3.5 w-3.5" strokeWidth={2.2} />
+              </span>
+              <span className="truncate text-xs font-bold text-white">
+                圖解遞迴呼叫樹與堆疊：費氏・前序後序・Q8 互遞迴
+              </span>
+            </div>
+            <span className="font-code text-[11px] font-bold text-[#7AA4FF] shrink-0">
+              /recursion
             </span>
           </Link>
 

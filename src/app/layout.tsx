@@ -6,7 +6,7 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: "APCS RAIL — Python 程式識讀路網",
   description:
-    "APCS Python 程式識讀 50 題（官方 0915 ＋ 原創模擬）互動路網、觀念實驗卡、單步追蹤與教師班級後台。",
+    "APCS Python 程式識讀 56 題（官方 0915 ＋ 原創模擬）互動路網、觀念實驗卡、限時模擬考與個人錯題本。",
 };
 
 export default async function RootLayout({
