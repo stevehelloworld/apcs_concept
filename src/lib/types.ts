@@ -247,6 +247,20 @@ export interface StudentDashboardPayload {
     misconception: string;
     createdAt: string;
   }>;
+  examHistory: ExamHistoryItem[];
+}
+
+export interface ExamHistoryItem {
+  id: number;
+  examMode: string;
+  examTitle: string;
+  totalCount: number;
+  answeredCount: number;
+  correctCount: number;
+  score100: number;
+  apcsLevel: 1 | 2 | 3 | 4 | 5;
+  totalDurationSec: number;
+  createdAt: string;
 }
 
 export interface TeacherAnalyticsPayload {

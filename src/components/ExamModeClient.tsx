@@ -17,6 +17,7 @@ import {
   Play,
   RotateCcw,
   ShieldCheck,
+  Strikethrough,
   XCircle,
 } from "lucide-react";
 import {
@@ -28,6 +29,20 @@ import {
 } from "@/lib/types";
 import { CodeTraceStepper } from "./CodeTraceStepper";
 import { PythonCodeView } from "./PythonCodeView";
+import { TraceScratchpad } from "./TraceScratchpad";
+
+const EXAM_AUTOSAVE_KEY = "apcs_active_exam_v1";
+
+interface SavedExamDraft {
+  paper: ExamPaperPayload;
+  activeIdx: number;
+  answers: Record<number, "A" | "B" | "C" | "D">;
+  flaggedIds: Record<number, boolean>;
+  strikes: Record<number, Record<string, boolean>>;
+  secondsLeft: number;
+  totalBudgetSec: number;
+  savedAt: number;
+}
 
 interface ExamModeClientProps {
   isLoggedIn: boolean;
@@ -97,8 +112,10 @@ export function ExamModeClient({ isLoggedIn, userName }: ExamModeClientProps) {
   const [activeIdx, setActiveIdx] = useState(0);
   const [answers, setAnswers] = useState<Record<number, "A" | "B" | "C" | "D">>({});
   const [flaggedIds, setFlaggedIds] = useState<Record<number, boolean>>({});
+  const [strikes, setStrikes] = useState<Record<number, Record<string, boolean>>>({});
   const [secondsLeft, setSecondsLeft] = useState(0);
   const [totalBudgetSec, setTotalBudgetSec] = useState(0);
+  const [resumeDraft, setResumeDraft] = useState<SavedExamDraft | null>(null);
   const [confirmUnanswered, setConfirmUnanswered] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
@@ -117,6 +134,47 @@ export function ExamModeClient({ isLoggedIn, userName }: ExamModeClientProps) {
   paperRef.current = paper;
   totalBudgetRef.current = totalBudgetSec;
 
+  // Load saved in-progress exam draft from localStorage on mount
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(EXAM_AUTOSAVE_KEY);
+      if (!raw) return;
+      const parsed = JSON.parse(raw) as SavedExamDraft;
+      const ageMs = Date.now() - Number(parsed.savedAt || 0);
+      if (
+        parsed?.paper?.questions?.length > 0 &&
+        Number(parsed.secondsLeft) > 0 &&
+        ageMs < 24 * 60 * 60 * 1000
+      ) {
+        setResumeDraft(parsed);
+      } else {
+        localStorage.removeItem(EXAM_AUTOSAVE_KEY);
+      }
+    } catch {
+      // Ignore storage error
+    }
+  }, []);
+
+  // Auto-save active exam draft to localStorage
+  useEffect(() => {
+    if (phase !== "taking" || !paper || secondsLeft <= 0) return;
+    try {
+      const draft: SavedExamDraft = {
+        paper,
+        activeIdx,
+        answers,
+        flaggedIds,
+        strikes,
+        secondsLeft,
+        totalBudgetSec,
+        savedAt: Date.now(),
+      };
+      localStorage.setItem(EXAM_AUTOSAVE_KEY, JSON.stringify(draft));
+    } catch {
+      // Ignore storage error
+    }
+  }, [phase, paper, activeIdx, answers, flaggedIds, strikes, secondsLeft, totalBudgetSec]);
+
   const submitExam = useCallback(async () => {
     const currentPaper = paperRef.current;
     if (!currentPaper || submittedOnceRef.current) return;
@@ -130,6 +188,7 @@ export function ExamModeClient({ isLoggedIn, userName }: ExamModeClientProps) {
         totalBudgetRef.current - secondsLeftRef.current
       );
       const payload = {
+        examMode: currentPaper.mode,
         examTitle: currentPaper.title,
         totalDurationSec: elapsed,
         answers: currentPaper.questions.map((q) => ({
@@ -150,6 +209,12 @@ export function ExamModeClient({ isLoggedIn, userName }: ExamModeClientProps) {
         return;
       }
 
+      try {
+        localStorage.removeItem(EXAM_AUTOSAVE_KEY);
+      } catch {
+        // Ignore storage error
+      }
+      setResumeDraft(null);
       setReport(data as ExamReportPayload);
       setReportFilter("all");
       setOpenTraceIds({});
@@ -221,6 +286,8 @@ export function ExamModeClient({ isLoggedIn, userName }: ExamModeClientProps) {
       setActiveIdx(0);
       setAnswers({});
       setFlaggedIds({});
+      setStrikes({});
+      setResumeDraft(null);
       setConfirmUnanswered(false);
       setTotalBudgetSec(budget);
       setSecondsLeft(budget);
@@ -233,10 +300,74 @@ export function ExamModeClient({ isLoggedIn, userName }: ExamModeClientProps) {
     }
   }
 
+  function handleResumeDraft() {
+    if (!resumeDraft) return;
+    submittedOnceRef.current = false;
+    setPaper(resumeDraft.paper);
+    setActiveIdx(
+      Math.max(0, Math.min(resumeDraft.activeIdx, resumeDraft.paper.questions.length - 1))
+    );
+    setAnswers(resumeDraft.answers ?? {});
+    setFlaggedIds(resumeDraft.flaggedIds ?? {});
+    setStrikes(resumeDraft.strikes ?? {});
+    setConfirmUnanswered(false);
+    setTotalBudgetSec(resumeDraft.totalBudgetSec);
+    setSecondsLeft(resumeDraft.secondsLeft);
+    setReport(null);
+    setPhase("taking");
+  }
+
+  function handleDiscardDraft() {
+    try {
+      localStorage.removeItem(EXAM_AUTOSAVE_KEY);
+    } catch {
+      // Ignore storage error
+    }
+    setResumeDraft(null);
+  }
+
   // PHASE 1: LOBBY
   if (phase === "lobby") {
     return (
       <div className="space-y-5">
+        {resumeDraft && (
+          <div className="rail-frame border-[#FFC20E]/60 bg-[#FFC20E]/12 p-4 flex flex-wrap items-center justify-between gap-3">
+            <div className="space-y-1 min-w-0">
+              <div className="font-code text-xs font-black text-[#FFD452]">
+                偵測到未完成的模擬考
+              </div>
+              <div className="text-sm font-bold text-white">
+                {resumeDraft.paper.title} ・ 剩餘時間{" "}
+                <span className="font-code text-[#FFD452]">
+                  {formatCountdown(resumeDraft.secondsLeft)}
+                </span>{" "}
+                ・ 已作答{" "}
+                <span className="font-code text-[#4ADE80]">
+                  {Object.keys(resumeDraft.answers || {}).length} /{" "}
+                  {resumeDraft.paper.questions.length}
+                </span>{" "}
+                題
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={handleDiscardDraft}
+                className="rail-btn px-3 py-1.5 text-xs font-bold"
+              >
+                放棄重選
+              </button>
+              <button
+                type="button"
+                onClick={handleResumeDraft}
+                className="rail-btn-cobalt inline-flex items-center gap-1.5 px-4 py-1.5 text-xs font-bold"
+              >
+                <Play className="h-3.5 w-3.5" strokeWidth={2.2} />
+                <span>繼續作答 →</span>
+              </button>
+            </div>
+          </div>
+        )}
         <header className="rail-frame overflow-hidden">
           <div className="h-1 w-full bg-[#E21D2D]" />
           <div className="p-4 sm:p-6 flex flex-wrap items-center justify-between gap-4">
@@ -516,44 +647,68 @@ export function ExamModeClient({ isLoggedIn, userName }: ExamModeClientProps) {
                 <div className="space-y-2.5">
                   {activeQ.options.map((opt) => {
                     const selected = answers[activeQ.id] === opt.key;
+                    const isStruck = Boolean(strikes[activeQ.id]?.[opt.key]);
                     return (
-                      <button
-                        key={opt.key}
-                        type="button"
-                        onClick={() =>
-                          setAnswers((prev) => ({ ...prev, [activeQ.id]: opt.key }))
-                        }
-                        className={`w-full rounded-md border p-3.5 text-left flex items-start gap-3 ui-transition ${
-                          selected
-                            ? "border-[#1E5BFF] bg-[#1E5BFF]/20 text-white"
-                            : "border-white/20 bg-[#070C22]/75 text-[#B8C5E0] hover:border-white/50 hover:text-white"
-                        }`}
-                      >
-                        <span
-                          {...(selected ? { "data-on-accent": "true" } : {})}
-                          className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded font-code text-xs font-black ${
+                      <div key={opt.key} className="flex items-stretch gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setAnswers((prev) => ({ ...prev, [activeQ.id]: opt.key }))
+                          }
+                          className={`flex-1 min-w-0 rounded-md border p-3.5 text-left flex items-start gap-3 ui-transition ${
                             selected
-                              ? "bg-[#1E5BFF] text-white"
-                              : "border border-white/30 text-[#B8C5E0]"
+                              ? "border-[#1E5BFF] bg-[#1E5BFF]/20 text-white"
+                              : "border-white/20 bg-[#070C22]/75 text-[#B8C5E0] hover:border-white/50 hover:text-white"
+                          } ${isStruck ? "opacity-50 line-through" : ""}`}
+                        >
+                          <span
+                            {...(selected ? { "data-on-accent": "true" } : {})}
+                            className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded font-code text-xs font-black ${
+                              selected
+                                ? "bg-[#1E5BFF] text-white"
+                                : "border border-white/30 text-[#B8C5E0]"
+                            }`}
+                          >
+                            {opt.key}
+                          </span>
+                          <span className="font-code text-xs sm:text-sm font-bold leading-relaxed break-words">
+                            {opt.text}
+                          </span>
+                        </button>
+
+                        <button
+                          type="button"
+                          aria-label={isStruck ? `恢復選項 ${opt.key}` : `刪去選項 ${opt.key}`}
+                          aria-pressed={isStruck}
+                          title={isStruck ? "取消刪去" : "刪去法劃掉此選項"}
+                          onClick={() =>
+                            setStrikes((prev) => ({
+                              ...prev,
+                              [activeQ.id]: {
+                                ...(prev[activeQ.id] ?? {}),
+                                [opt.key]: !prev[activeQ.id]?.[opt.key],
+                              },
+                            }))
+                          }
+                          className={`rail-btn shrink-0 px-2 flex items-center justify-center text-xs font-bold ${
+                            isStruck ? "text-[#FF7A85]" : "text-[#7E91B8]"
                           }`}
                         >
-                          {opt.key}
-                        </span>
-                        <span className="font-code text-xs sm:text-sm font-bold leading-relaxed break-words">
-                          {opt.text}
-                        </span>
-                      </button>
+                          <Strikethrough className="h-3.5 w-3.5" strokeWidth={2} />
+                        </button>
+                      </div>
                     );
                   })}
                 </div>
               </div>
 
-              {/* RIGHT: Python Code */}
-              <div className="min-w-0">
+              {/* RIGHT: Python Code + Scratchpad */}
+              <div className="min-w-0 space-y-3">
                 <PythonCodeView
                   code={activeQ.code}
                   caption={`${activeQ.official_ref ?? `Q${activeIdx + 1}`} — PYTHON 3`}
                 />
+                <TraceScratchpad key={activeQ.id} />
               </div>
             </div>
 

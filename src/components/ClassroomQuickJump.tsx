@@ -319,7 +319,7 @@ export function ClassroomQuickJump({
         {/* Question Quick Search */}
         <section className="space-y-2">
           <div className="font-code text-xs font-bold text-[#7E91B8]">
-            題號速跳（官方 Q1–Q30 / 模擬 SIM-01–20）
+            題號速跳（官方 Q1–Q30 / 模擬 SIM-01–46）
           </div>
           <div className="relative">
             <Search

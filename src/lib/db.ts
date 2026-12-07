@@ -126,6 +126,20 @@ const SQLITE_SCHEMA_STATEMENTS: string[] = [
     duration_sec INTEGER NOT NULL DEFAULT 0,
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
   )`,
+  `CREATE TABLE IF NOT EXISTS exam_sessions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    exam_mode TEXT NOT NULL DEFAULT 'custom',
+    exam_title TEXT NOT NULL,
+    total_count INTEGER NOT NULL,
+    answered_count INTEGER NOT NULL,
+    correct_count INTEGER NOT NULL,
+    score_100 INTEGER NOT NULL,
+    apcs_level INTEGER NOT NULL,
+    total_duration_sec INTEGER NOT NULL DEFAULT 0,
+    by_topic_json TEXT NOT NULL DEFAULT '[]',
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  )`,
   `CREATE INDEX IF NOT EXISTS idx_sessions_token ON sessions(token_hash)`,
   `CREATE INDEX IF NOT EXISTS idx_class_members_student ON class_members(student_id)`,
   `CREATE INDEX IF NOT EXISTS idx_questions_topic ON questions(topic_id)`,
@@ -133,6 +147,7 @@ const SQLITE_SCHEMA_STATEMENTS: string[] = [
   `CREATE INDEX IF NOT EXISTS idx_attempts_user ON attempts(user_id)`,
   `CREATE INDEX IF NOT EXISTS idx_attempts_question ON attempts(question_id)`,
   `CREATE INDEX IF NOT EXISTS idx_attempts_assignment ON attempts(assignment_id)`,
+  `CREATE INDEX IF NOT EXISTS idx_exam_sessions_user ON exam_sessions(user_id)`,
 ];
 
 const PG_NOW_EXPR = "to_char(NOW() AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')";
@@ -223,6 +238,20 @@ const POSTGRES_SCHEMA_STATEMENTS: string[] = [
     duration_sec INTEGER NOT NULL DEFAULT 0,
     created_at TEXT NOT NULL DEFAULT (${PG_NOW_EXPR})
   )`,
+  `CREATE TABLE IF NOT EXISTS exam_sessions (
+    id SERIAL PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    exam_mode TEXT NOT NULL DEFAULT 'custom',
+    exam_title TEXT NOT NULL,
+    total_count INTEGER NOT NULL,
+    answered_count INTEGER NOT NULL,
+    correct_count INTEGER NOT NULL,
+    score_100 INTEGER NOT NULL,
+    apcs_level INTEGER NOT NULL,
+    total_duration_sec INTEGER NOT NULL DEFAULT 0,
+    by_topic_json TEXT NOT NULL DEFAULT '[]',
+    created_at TEXT NOT NULL DEFAULT (${PG_NOW_EXPR})
+  )`,
   `CREATE INDEX IF NOT EXISTS idx_sessions_token ON sessions(token_hash)`,
   `CREATE INDEX IF NOT EXISTS idx_class_members_student ON class_members(student_id)`,
   `CREATE INDEX IF NOT EXISTS idx_questions_topic ON questions(topic_id)`,
@@ -230,6 +259,7 @@ const POSTGRES_SCHEMA_STATEMENTS: string[] = [
   `CREATE INDEX IF NOT EXISTS idx_attempts_user ON attempts(user_id)`,
   `CREATE INDEX IF NOT EXISTS idx_attempts_question ON attempts(question_id)`,
   `CREATE INDEX IF NOT EXISTS idx_attempts_assignment ON attempts(assignment_id)`,
+  `CREATE INDEX IF NOT EXISTS idx_exam_sessions_user ON exam_sessions(user_id)`,
 ];
 
 function normalizeValue(val: unknown): unknown {

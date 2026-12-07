@@ -6,9 +6,12 @@ import { useState } from "react";
 import {
   AlertCircle,
   ArrowRight,
+  Award,
   CheckCircle2,
+  ClipboardCheck,
   PlusCircle,
   RefreshCw,
+  Target,
 } from "lucide-react";
 import { getTopicTheme, QUESTION_TYPE_PAD_CODES } from "@/lib/topic-theme";
 import type { StudentDashboardPayload } from "@/lib/types";
@@ -100,6 +103,121 @@ export function StudentDashboardClient({ initialData }: StudentDashboardClientPr
           </Link>
         </div>
       </header>
+
+      {/* Today's Study Prescription Card */}
+      {(() => {
+        if (data.recentWrong.length > 0) {
+          return (
+            <section className="rail-frame p-4 sm:p-5 border-[#FFC20E]/55 bg-[#FFC20E]/12 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-start gap-3 min-w-0 flex-1">
+                <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded bg-[#FFC20E] text-[#0B1230]">
+                  <Target className="h-5 w-5" strokeWidth={2.2} />
+                </span>
+                <div className="space-y-0.5 min-w-0">
+                  <div className="font-code text-xs font-black text-[#FFD452]">
+                    今日建議衝刺任務
+                  </div>
+                  <div className="text-sm sm:text-base font-black text-white">
+                    先消滅 {data.recentWrong.length} 題待訂正錯題，再繼續往下推進進度！
+                  </div>
+                  <p className="text-xs text-[#B8C5E0]">
+                    重新答對錯題會自動歸檔至已訂正清單，考前複習效率最高。
+                  </p>
+                </div>
+              </div>
+              <Link
+                href="/mistakes"
+                className="rail-btn-primary inline-flex items-center gap-1.5 px-4 py-2 text-xs sm:text-sm font-bold shrink-0"
+              >
+                <span>前往個人錯題本</span>
+                <ArrowRight className="h-4 w-4" strokeWidth={2.2} />
+              </Link>
+            </section>
+          );
+        }
+
+        const weakByAcc = [...data.topicMastery]
+          .filter((t) => t.accuracy !== null && t.accuracy < 70)
+          .sort((a, b) => (a.accuracy ?? 100) - (b.accuracy ?? 100))[0];
+        const weakByCoverage = [...data.topicMastery]
+          .filter((t) => t.solvedCorrect < t.totalQuestions)
+          .sort(
+            (a, b) =>
+              a.solvedCorrect / Math.max(1, a.totalQuestions) -
+              b.solvedCorrect / Math.max(1, b.totalQuestions)
+          )[0];
+        const weakTopic = weakByAcc ?? weakByCoverage;
+
+        if (weakTopic) {
+          return (
+            <section className="rail-frame p-4 sm:p-5 border-[#1E5BFF]/55 bg-[#1E5BFF]/15 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-start gap-3 min-w-0 flex-1">
+                <span
+                  data-on-accent="true"
+                  className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded bg-[#1E5BFF] text-white"
+                >
+                  <Target className="h-5 w-5" strokeWidth={2.2} />
+                </span>
+                <div className="space-y-0.5 min-w-0">
+                  <div className="font-code text-xs font-black text-[#7AA4FF]">
+                    今日建議衝刺任務
+                  </div>
+                  <div className="text-sm sm:text-base font-black text-white">
+                    建議優先補強「{weakTopic.title}」（已完成 {weakTopic.solvedCorrect}/
+                    {weakTopic.totalQuestions} 題）
+                  </div>
+                  <p className="text-xs text-[#B8C5E0]">
+                    可先重看白板觀念與單步追蹤，再集中刷本主題 5 題建立穩定度。
+                  </p>
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <Link
+                  href={`/topics/${weakTopic.slug}`}
+                  className="rail-btn inline-flex items-center gap-1 px-3 py-2 text-xs font-bold"
+                >
+                  <span>複習觀念</span>
+                </Link>
+                <Link
+                  href={`/practice?topic=${weakTopic.slug}`}
+                  className="rail-btn-cobalt inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold"
+                >
+                  <span>刷本主題題庫</span>
+                  <ArrowRight className="h-3.5 w-3.5" strokeWidth={2.2} />
+                </Link>
+              </div>
+            </section>
+          );
+        }
+
+        return (
+          <section className="rail-frame p-4 sm:p-5 border-[#22B14C]/55 bg-[#22B14C]/12 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-start gap-3 min-w-0 flex-1">
+              <span
+                data-on-accent="true"
+                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded bg-[#168A3B] text-white"
+              >
+                <Award className="h-5 w-5" strokeWidth={2.2} />
+              </span>
+              <div className="space-y-0.5 min-w-0">
+                <div className="font-code text-xs font-black text-[#4ADE80]">
+                  今日建議衝刺任務
+                </div>
+                <div className="text-sm sm:text-base font-black text-white">
+                  全主題已達成高度精熟！立即挑戰 25 題全真限時模擬考衝刺 5 級分
+                </div>
+              </div>
+            </div>
+            <Link
+              href="/exam"
+              className="rail-btn-green inline-flex items-center gap-1.5 px-4 py-2 text-xs sm:text-sm font-bold shrink-0"
+            >
+              <span>開始 25 題模考</span>
+              <ArrowRight className="h-4 w-4" strokeWidth={2.2} />
+            </Link>
+          </section>
+        );
+      })()}
 
       {/* 4-Column Porcelain-Ruled KPI Strip */}
       <section className="rail-frame grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-white/15">
@@ -355,6 +473,89 @@ export function StudentDashboardClient({ initialData }: StudentDashboardClientPr
           )}
         </section>
       </div>
+
+      {/* Exam History & APCS Level Trend */}
+      <section className="rail-frame p-4 sm:p-5 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/15 pb-2.5">
+          <h2 className="font-display text-base font-extrabold tracking-wide text-white">
+            歷次模擬考成績與級分紀錄 ({data.examHistory.length})
+          </h2>
+          <Link
+            href="/exam"
+            className="rail-btn inline-flex items-center gap-1 px-3 py-1 text-xs font-bold"
+          >
+            <ClipboardCheck className="h-3.5 w-3.5 text-[#FFD452]" strokeWidth={2.2} />
+            <span>參加限時模擬考 →</span>
+          </Link>
+        </div>
+
+        {data.examHistory.length === 0 ? (
+          <div className="rail-well p-4 flex flex-wrap items-center justify-between gap-3 text-xs">
+            <span className="text-[#B8C5E0]">
+              尚無模擬考紀錄，立即來場計時模擬考建立你的 APCS 級分基準！
+            </span>
+            <Link href="/exam" className="rail-btn-cobalt px-3 py-1.5 font-bold">
+              前往模考 →
+            </Link>
+          </div>
+        ) : (
+          <div className="space-y-2.5">
+            {data.examHistory.map((ex) => {
+              const mm = String(Math.floor(ex.totalDurationSec / 60)).padStart(2, "0");
+              const ss = String(ex.totalDurationSec % 60).padStart(2, "0");
+              return (
+                <div
+                  key={ex.id}
+                  className="rail-well p-3 space-y-2 text-xs"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2 min-w-0">
+                      <span
+                        data-on-accent="true"
+                        className={`rounded px-2 py-0.5 font-code text-[11px] font-black shrink-0 ${
+                          ex.apcsLevel >= 4
+                            ? "bg-[#168A3B] text-white"
+                            : ex.apcsLevel === 3
+                            ? "bg-[#1E5BFF] text-white"
+                            : "bg-[#E21D2D] text-white"
+                        }`}
+                      >
+                        APCS {ex.apcsLevel} 級分
+                      </span>
+                      <span className="font-bold text-white truncate">
+                        {ex.examTitle}
+                      </span>
+                      <span className="font-code text-[#7E91B8]">
+                        {ex.createdAt}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center gap-3 font-code font-bold tabular-nums shrink-0">
+                      <span className="text-[#B8C5E0]">
+                        {ex.correctCount}/{ex.totalCount} 題
+                      </span>
+                      <span className="text-[#7AA4FF]">用時 {mm}:{ss}</span>
+                      <span className="text-[#FFD452]">{ex.score100} 分</span>
+                    </div>
+                  </div>
+                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#0B1230]">
+                    <div
+                      className={`h-full ${
+                        ex.score100 >= 75
+                          ? "bg-[#22B14C]"
+                          : ex.score100 >= 60
+                          ? "bg-[#1E5BFF]"
+                          : "bg-[#E21D2D]"
+                      }`}
+                      style={{ width: `${ex.score100}%` }}
+                    />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </section>
 
       {/* Wrong Questions Queue */}
       <section className="rail-frame p-4 sm:p-5 space-y-3">

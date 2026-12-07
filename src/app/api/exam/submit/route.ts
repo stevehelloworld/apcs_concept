@@ -25,6 +25,7 @@ export async function POST(req: Request) {
   try {
     const user = await getCurrentUser();
     const body = (await req.json()) as {
+      examMode?: string;
       examTitle?: string;
       totalDurationSec?: number;
       answers?: Array<{
@@ -176,8 +177,36 @@ export async function POST(req: Request) {
       typeAgg.set(it.questionType, qtCur);
     }
 
+    const examTitle = (body.examTitle ?? "APCS 模擬測驗").trim() || "APCS 模擬測驗";
+    const examMode = (body.examMode ?? "custom").trim() || "custom";
+    const byTopic = Array.from(topicAgg.values()).map((t) => ({
+      ...t,
+      accuracy: Math.round((t.correct / Math.max(1, t.total)) * 100),
+    }));
+
+    if (user) {
+      await db.run(
+        `INSERT INTO exam_sessions (
+          user_id, exam_mode, exam_title, total_count, answered_count,
+          correct_count, score_100, apcs_level, total_duration_sec, by_topic_json
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          user.id,
+          examMode,
+          examTitle,
+          totalCount,
+          answeredCount,
+          correctCount,
+          score100,
+          apcsLevel,
+          totalDurationSec,
+          JSON.stringify(byTopic),
+        ]
+      );
+    }
+
     const report: ExamReportPayload = {
-      examTitle: (body.examTitle ?? "APCS 模擬測驗").trim() || "APCS 模擬測驗",
+      examTitle,
       totalCount,
       answeredCount,
       correctCount,
@@ -186,11 +215,8 @@ export async function POST(req: Request) {
       apcsLevelLabel,
       totalDurationSec,
       avgDurationSec: Math.round(totalDurationSec / Math.max(1, totalCount)),
-      savedToHistory: Boolean(user && attemptInserts.length > 0),
-      byTopic: Array.from(topicAgg.values()).map((t) => ({
-        ...t,
-        accuracy: Math.round((t.correct / Math.max(1, t.total)) * 100),
-      })),
+      savedToHistory: Boolean(user),
+      byTopic,
       byType: Array.from(typeAgg.entries()).map(([type, stat]) => ({
         type,
         label: QUESTION_TYPE_LABELS[type],

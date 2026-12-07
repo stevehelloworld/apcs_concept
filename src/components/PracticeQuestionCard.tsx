@@ -10,12 +10,14 @@ import {
   Eye,
   PlayCircle,
   Send,
+  Strikethrough,
   XCircle,
 } from "lucide-react";
 import type { AttemptSubmitResult, PublicQuestionRecord } from "@/lib/types";
 import { DIFFICULTY_LABELS, QUESTION_TYPE_LABELS } from "@/lib/types";
 import { CodeTraceStepper } from "./CodeTraceStepper";
 import { PythonCodeView } from "./PythonCodeView";
+import { TraceScratchpad } from "./TraceScratchpad";
 
 interface PracticeQuestionCardProps {
   question: PublicQuestionRecord;
@@ -42,6 +44,7 @@ export function PracticeQuestionCard({
   const [result, setResult] = useState<AttemptSubmitResult | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [showTrace, setShowTrace] = useState(false);
+  const [struck, setStruck] = useState<Record<string, boolean>>({});
   const [startTime, setStartTime] = useState<number>(() => Date.now());
 
   const canReveal = !isLoggedIn || userRole === "teacher";
@@ -51,6 +54,7 @@ export function PracticeQuestionCard({
     setResult(null);
     setErrorMsg(null);
     setShowTrace(false);
+    setStruck({});
     setStartTime(Date.now());
   }, [question.id, question.user_last_attempt?.selected_option]);
 
@@ -211,6 +215,7 @@ export function PracticeQuestionCard({
             >
               {question.options.map((opt) => {
                 const isSelected = selected === opt.key;
+                const isStruck = Boolean(struck[opt.key]);
                 const isCorrectOpt = result && result.correctOption === opt.key;
                 const isWrongSelected =
                   result && result.selectedOption === opt.key && !result.isCorrect;
@@ -231,25 +236,45 @@ export function PracticeQuestionCard({
                 }
 
                 return (
-                  <button
-                    key={opt.key}
-                    type="button"
-                    onClick={() => {
-                      setSelected(opt.key);
-                      setErrorMsg(null);
-                    }}
-                    disabled={submitting || revealing}
-                    className={`flex w-full items-start gap-3 rounded-[5px] border px-3.5 py-2.5 text-left ui-transition ${btnCls}`}
-                  >
-                    <span
-                      className={`mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded border font-code text-xs font-bold ${badgeCls}`}
+                  <div key={opt.key} className="flex items-stretch gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelected(opt.key);
+                        setErrorMsg(null);
+                      }}
+                      disabled={submitting || revealing}
+                      className={`flex flex-1 min-w-0 items-start gap-3 rounded-[5px] border px-3.5 py-2.5 text-left ui-transition ${btnCls} ${
+                        !result && isStruck ? "opacity-50 line-through" : ""
+                      }`}
                     >
-                      {opt.key}
-                    </span>
-                    <span className="font-code text-sm sm:text-[15px] font-medium leading-snug break-all pt-0.5">
-                      {opt.text}
-                    </span>
-                  </button>
+                      <span
+                        className={`mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded border font-code text-xs font-bold ${badgeCls}`}
+                      >
+                        {opt.key}
+                      </span>
+                      <span className="font-code text-sm sm:text-[15px] font-medium leading-snug break-all pt-0.5">
+                        {opt.text}
+                      </span>
+                    </button>
+
+                    {!result && (
+                      <button
+                        type="button"
+                        aria-label={isStruck ? `恢復選項 ${opt.key}` : `劃掉選項 ${opt.key}`}
+                        aria-pressed={isStruck}
+                        title={isStruck ? "取消刪去" : "刪去此選項"}
+                        onClick={() =>
+                          setStruck((prev) => ({ ...prev, [opt.key]: !prev[opt.key] }))
+                        }
+                        className={`rail-btn shrink-0 px-2 flex items-center justify-center text-[11px] font-bold ${
+                          isStruck ? "text-[#FF7A85]" : "text-[#7E91B8]"
+                        }`}
+                      >
+                        <Strikethrough className="h-3.5 w-3.5" strokeWidth={2} />
+                      </button>
+                    )}
+                  </div>
                 );
               })}
             </div>
@@ -304,11 +329,12 @@ export function PracticeQuestionCard({
           </div>
         </div>
 
-        <div className="min-w-0">
+        <div className="min-w-0 space-y-3">
           <PythonCodeView
             code={question.code}
             caption={question.official_ref ?? "PYTHON 3"}
           />
+          <TraceScratchpad key={question.id} />
         </div>
       </div>
 

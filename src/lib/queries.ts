@@ -1,6 +1,7 @@
 import { getDb, hydrateQuestion, hydrateTopic, parseJsonSafe } from "./db";
 import type {
   AuthUser,
+  ExamHistoryItem,
   ExamModeId,
   ExamPaperPayload,
   MistakeNotebookItem,
@@ -446,6 +447,40 @@ export async function buildStudentDashboard(
     if (recentWrong.length >= 8) break;
   }
 
+  const examRows = await db.queryAll<{
+    id: number;
+    exam_mode: string;
+    exam_title: string;
+    total_count: number;
+    answered_count: number;
+    correct_count: number;
+    score_100: number;
+    apcs_level: number;
+    total_duration_sec: number;
+    created_at: string;
+  }>(
+    `SELECT id, exam_mode, exam_title, total_count, answered_count, correct_count,
+            score_100, apcs_level, total_duration_sec, created_at
+     FROM exam_sessions
+     WHERE user_id = ?
+     ORDER BY id DESC
+     LIMIT 10`,
+    [user.id]
+  );
+
+  const examHistory: ExamHistoryItem[] = examRows.map((r) => ({
+    id: Number(r.id),
+    examMode: String(r.exam_mode),
+    examTitle: String(r.exam_title),
+    totalCount: Number(r.total_count),
+    answeredCount: Number(r.answered_count),
+    correctCount: Number(r.correct_count),
+    score100: Number(r.score_100),
+    apcsLevel: Number(r.apcs_level) as 1 | 2 | 3 | 4 | 5,
+    totalDurationSec: Number(r.total_duration_sec),
+    createdAt: String(r.created_at),
+  }));
+
   return {
     user,
     stats: {
@@ -460,6 +495,7 @@ export async function buildStudentDashboard(
     classes,
     assignments,
     recentWrong,
+    examHistory,
   };
 }
 
