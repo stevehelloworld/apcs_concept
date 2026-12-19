@@ -6,6 +6,7 @@ import {
   ArrowUpDown,
   BookOpen,
   ClipboardCheck,
+  Code2,
   GitBranch,
   Maximize2,
   Minimize2,
@@ -231,6 +232,27 @@ export function ClassroomQuickJump({
             </div>
             <span className="font-code text-[11px] font-bold text-[#7AA4FF] shrink-0">
               /recursion
+            </span>
+          </Link>
+
+          <Link
+            href="/oj"
+            onClick={onClose}
+            className="rail-well flex items-center justify-between gap-2 p-2.5 hover:bg-white/[0.04] ui-transition"
+          >
+            <div className="flex items-center gap-2 min-w-0">
+              <span
+                data-on-accent="true"
+                className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded bg-[#168A3B] text-white"
+              >
+                <Code2 className="h-3.5 w-3.5" strokeWidth={2.2} />
+              </span>
+              <span className="truncate text-xs font-bold text-white">
+                線上實作判題（Python 3 / C++ 17）
+              </span>
+            </div>
+            <span className="font-code text-[11px] font-bold text-[#7AA4FF] shrink-0">
+              /oj
             </span>
           </Link>
 

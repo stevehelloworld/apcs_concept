@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import {
   ArrowUpDown,
   ClipboardCheck,
+  Code2,
   Compass,
   Gauge,
   GraduationCap,
@@ -118,6 +119,7 @@ export function TopNav({ initialUser }: TopNavProps) {
     { href: "/sorting", label: "排序", icon: ArrowUpDown, exact: false },
     { href: "/practice", label: "刷題", icon: Terminal, exact: false },
     { href: "/exam", label: "模考", icon: ClipboardCheck, exact: false },
+    { href: "/oj", label: "實作", icon: Code2, exact: false },
   ];
 
   if (initialUser?.role === "student") {
@@ -136,13 +138,28 @@ export function TopNav({ initialUser }: TopNavProps) {
     });
   }
 
+  const baseMobileTabs = [
+    { href: "/", label: "路網", icon: MapIcon, exact: true },
+    { href: "/topics", label: "路線", icon: Route, exact: false },
+    { href: "/practice", label: "刷題", icon: Terminal, exact: false },
+    { href: "/exam", label: "模考", icon: ClipboardCheck, exact: false },
+    { href: "/oj", label: "實作", icon: Code2, exact: false },
+  ];
   const mobileTabs =
-    initialUser !== null
-      ? navItems
-      : [
-          ...navItems,
-          { href: "/login", label: "登入", icon: LogIn, exact: false },
-        ];
+    initialUser?.role === "student"
+      ? [
+          ...baseMobileTabs,
+          { href: "/dashboard", label: "進度", icon: Gauge, exact: false },
+        ]
+      : initialUser?.role === "teacher"
+        ? [
+            ...baseMobileTabs,
+            { href: "/teacher", label: "控台", icon: ShieldCheck, exact: false },
+          ]
+        : [
+            ...baseMobileTabs,
+            { href: "/login", label: "登入", icon: LogIn, exact: false },
+          ];
 
   return (
     <>

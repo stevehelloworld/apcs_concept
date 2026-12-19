@@ -475,3 +475,240 @@ export interface MistakeNotebookPayload {
   totalEverWrong: number;
   clearanceRate: number;
 }
+
+/* ==================== Online Coding Judge (OJ) ==================== */
+
+export type OjLanguage = "python" | "cpp";
+
+export type OjVerdict = "AC" | "PA" | "WA" | "TLE" | "RE" | "MLE" | "CE" | "SE";
+
+export const OJ_LANGUAGE_LABELS: Record<OjLanguage, string> = {
+  python: "Python 3",
+  cpp: "C++ 17",
+};
+
+export const OJ_VERDICT_LABELS: Record<OjVerdict, string> = {
+  AC: "通過 AC",
+  PA: "部分通過 PA",
+  WA: "答案錯誤 WA",
+  TLE: "逾時 TLE",
+  RE: "執行錯誤 RE",
+  MLE: "記憶體超限 MLE",
+  CE: "編譯錯誤 CE",
+  SE: "系統錯誤 SE",
+};
+
+export interface OjSampleCase {
+  input: string;
+  output: string;
+  explanation?: string;
+}
+
+export interface OjSubtaskSummary {
+  group: number;
+  name: string;
+  points: number;
+  caseCount: number;
+}
+
+export interface OjTestCaseRecord {
+  id: number;
+  problem_id: number;
+  subtask_group: number;
+  subtask_name: string;
+  subtask_points: number;
+  is_sample: boolean;
+  stdin_text: string;
+  expected_output: string;
+  sort_order: number;
+}
+
+export interface OjCaseResult {
+  caseId: number;
+  caseIndex: number;
+  subtaskGroup: number;
+  subtaskName: string;
+  isSample: boolean;
+  verdict: OjVerdict;
+  runtimeMs: number;
+  memoryKb: number;
+  stdinPreview?: string;
+  expectedPreview?: string;
+  actualPreview?: string;
+  stderrPreview?: string;
+}
+
+export interface OjSubtaskResult {
+  group: number;
+  name: string;
+  points: number;
+  earned: number;
+  passedCases: number;
+  totalCases: number;
+  passed: boolean;
+}
+
+export interface OjProblemListItem {
+  id: number;
+  slug: string;
+  code: string;
+  title: string;
+  difficulty: Difficulty;
+  tags: string[];
+  time_limit_ms: number;
+  memory_limit_mb: number;
+  class_id: number | null;
+  class_name: string | null;
+  is_published: boolean;
+  is_builtin: boolean;
+  sort_order: number;
+  test_case_count: number;
+  submission_count: number;
+  ac_submission_count: number;
+  user_status: "AC" | "PA" | "ATTEMPTED" | "TODO";
+  user_best_score: number | null;
+  user_attempts: number;
+}
+
+export interface OjProblemDetail {
+  id: number;
+  slug: string;
+  code: string;
+  title: string;
+  difficulty: Difficulty;
+  tags: string[];
+  time_limit_ms: number;
+  memory_limit_mb: number;
+  statement_md: string;
+  input_format: string;
+  output_format: string;
+  constraints_text: string;
+  samples: OjSampleCase[];
+  starter_python: string;
+  starter_cpp: string;
+  subtasks: OjSubtaskSummary[];
+  class_id: number | null;
+  class_name: string | null;
+  is_published: boolean;
+  is_builtin: boolean;
+  editorial_unlocked: boolean;
+  editorial_md: string | null;
+  user_status: "AC" | "PA" | "ATTEMPTED" | "TODO";
+  user_best_score: number | null;
+}
+
+export interface OjProblemAdminRecord {
+  id: number;
+  slug: string;
+  code: string;
+  title: string;
+  difficulty: Difficulty;
+  tags: string[];
+  time_limit_ms: number;
+  memory_limit_mb: number;
+  statement_md: string;
+  input_format: string;
+  output_format: string;
+  constraints_text: string;
+  samples: OjSampleCase[];
+  starter_python: string;
+  starter_cpp: string;
+  editorial_md: string;
+  created_by: number | null;
+  class_id: number | null;
+  class_name: string | null;
+  is_published: boolean;
+  is_builtin: boolean;
+  sort_order: number;
+  created_at: string;
+  updated_at: string;
+  test_cases: OjTestCaseRecord[];
+}
+
+export interface OjSubmissionSummary {
+  id: number;
+  problem_id: number;
+  problem_code: string;
+  problem_slug: string;
+  problem_title: string;
+  user_id: number | null;
+  student_name?: string;
+  student_username?: string;
+  language: OjLanguage;
+  verdict: OjVerdict;
+  score: number;
+  passed_cases: number;
+  total_cases: number;
+  runtime_ms: number;
+  memory_kb: number;
+  runner_mode: string;
+  created_at: string;
+}
+
+export interface OjSubmissionDetail extends OjSubmissionSummary {
+  code: string;
+  compile_output: string;
+  case_results: OjCaseResult[];
+  subtasks: OjSubtaskResult[];
+}
+
+export interface OjRunResponse {
+  mode: "sample" | "custom";
+  runnerMode: "vercel-sandbox" | "local-subprocess";
+  compileError: string;
+  results: Array<{
+    index: number;
+    label: string;
+    stdin: string;
+    expected?: string;
+    stdout: string;
+    stderr: string;
+    verdict: OjVerdict;
+    runtimeMs: number;
+    memoryKb: number;
+  }>;
+}
+
+export interface OjSubmitResponse {
+  submissionId: number | null;
+  saved: boolean;
+  runnerMode: "vercel-sandbox" | "local-subprocess";
+  verdict: OjVerdict;
+  score: number;
+  passedCases: number;
+  totalCases: number;
+  runtimeMs: number;
+  memoryKb: number;
+  compileOutput: string;
+  subtasks: OjSubtaskResult[];
+  caseResults: OjCaseResult[];
+  editorialUnlocked: boolean;
+  editorialMd?: string | null;
+}
+
+export interface OjScoreboardRow {
+  rank: number;
+  studentId: number;
+  username: string;
+  displayName: string;
+  solvedCount: number;
+  totalScore: number;
+  totalAttempts: number;
+  totalRuntimeMs: number;
+  cells: Record<
+    number,
+    {
+      bestScore: number;
+      status: "AC" | "PA" | "ATTEMPTED";
+      attempts: number;
+      bestRuntimeMs: number;
+    }
+  >;
+}
+
+export interface OjScoreboardPayload {
+  classes: Array<{ id: number; name: string; join_code: string }>;
+  selectedClassId: number | null;
+  problems: Array<{ id: number; code: string; slug: string; title: string }>;
+  rows: OjScoreboardRow[];
+}

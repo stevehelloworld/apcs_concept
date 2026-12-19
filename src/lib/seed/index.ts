@@ -11,6 +11,7 @@ import { SEED_MOCK_QUESTIONS_PART2 } from "./q-mock-part2";
 import { SEED_MOCK_QUESTIONS_SORTING } from "./q-mock-sorting";
 import { SEED_MOCK_QUESTIONS_APCS_A } from "./q-mock-apcs-a";
 import { SEED_MOCK_QUESTIONS_APCS_B } from "./q-mock-apcs-b";
+import { SEED_OJ_PROBLEMS } from "./oj-problems";
 
 function createPasswordHash(password: string): string {
   const salt = randomBytes(16).toString("hex");
@@ -119,12 +120,85 @@ export async function syncSupplementalSeedQuestions(db: DbClient): Promise<void>
   }
 }
 
+export async function syncSeedOjProblems(db: DbClient): Promise<void> {
+  const existingRows = await db.queryAll<{ code: string }>(
+    "SELECT code FROM oj_problems WHERE created_by IS NULL"
+  );
+  const existingCodes = new Set(existingRows.map((r) => String(r.code)));
+
+  for (const problem of SEED_OJ_PROBLEMS) {
+    if (existingCodes.has(problem.code)) continue;
+    const insertRes = await db.run(
+      `INSERT OR IGNORE INTO oj_problems (
+        slug, code, title, difficulty, tags_json, time_limit_ms, memory_limit_mb,
+        statement_md, input_format, output_format, constraints_text, samples_json,
+        starter_python, starter_cpp, editorial_md, created_by, class_id,
+        is_published, sort_order
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, 1, ?)`,
+      [
+        problem.slug,
+        problem.code,
+        problem.title,
+        problem.difficulty,
+        JSON.stringify(problem.tags),
+        problem.time_limit_ms,
+        problem.memory_limit_mb,
+        problem.statement_md,
+        problem.input_format,
+        problem.output_format,
+        problem.constraints_text,
+        JSON.stringify(problem.samples),
+        problem.starter_python,
+        problem.starter_cpp,
+        problem.editorial_md,
+        problem.sort_order,
+      ]
+    );
+
+    let problemId = Number(insertRes.lastInsertRowid || 0);
+    if (!problemId) {
+      const row = await db.queryOne<{ id: number }>(
+        "SELECT id FROM oj_problems WHERE code = ?",
+        [problem.code]
+      );
+      problemId = Number(row?.id ?? 0);
+    }
+    if (!problemId) continue;
+
+    const existingCaseCnt = await db.queryOne<{ cnt: number }>(
+      "SELECT COUNT(*) AS cnt FROM oj_test_cases WHERE problem_id = ?",
+      [problemId]
+    );
+    if (Number(existingCaseCnt?.cnt ?? 0) > 0) continue;
+
+    await db.execBatch(
+      problem.test_cases.map((tc) => ({
+        sql: `INSERT INTO oj_test_cases (
+          problem_id, subtask_group, subtask_name, subtask_points,
+          is_sample, stdin_text, expected_output, sort_order
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        args: [
+          problemId,
+          tc.subtask_group,
+          tc.subtask_name,
+          tc.subtask_points,
+          tc.is_sample ? 1 : 0,
+          tc.stdin_text,
+          tc.expected_output,
+          tc.sort_order,
+        ],
+      }))
+    );
+  }
+}
+
 export async function seedDatabaseIfEmpty(db: DbClient): Promise<void> {
   const topicCount = await db.queryOne<{ cnt: number }>(
     "SELECT COUNT(*) AS cnt FROM topics"
   );
   if (topicCount && Number(topicCount.cnt) > 0) {
     await syncSupplementalSeedQuestions(db);
+    await syncSeedOjProblems(db);
     return;
   }
 
@@ -389,4 +463,6 @@ export async function seedDatabaseIfEmpty(db: DbClient): Promise<void> {
 
     await db.execBatch(attemptStatements);
   }
+
+  await syncSeedOjProblems(db);
 }
