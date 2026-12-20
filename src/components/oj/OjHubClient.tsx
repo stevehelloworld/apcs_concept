@@ -211,7 +211,7 @@ export function OjHubClient({
             className="rail-btn-green inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold mb-1.5"
           >
             <Code2 className="h-3.5 w-3.5" />
-            <span>管理實作題庫與測資 →</span>
+            <span>教師監看與題庫 →</span>
           </Link>
         )}
       </div>

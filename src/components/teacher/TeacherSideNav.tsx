@@ -18,7 +18,7 @@ const TEACHER_NAV = [
   { href: "/teacher/classes", label: "班級", icon: Users, exact: false },
   { href: "/teacher/students", label: "學生", icon: UserCog, exact: false },
   { href: "/teacher/questions", label: "題庫", icon: Database, exact: false },
-  { href: "/teacher/oj", label: "實作題庫", icon: Code2, exact: false },
+  { href: "/teacher/oj", label: "實作監看", icon: Code2, exact: false },
   { href: "/teacher/topics", label: "講義", icon: BookOpenCheck, exact: false },
   { href: "/teacher/assignments", label: "作業", icon: ClipboardList, exact: false },
 ];

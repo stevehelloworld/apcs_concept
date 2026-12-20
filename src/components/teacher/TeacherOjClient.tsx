@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
+  AlertTriangle,
   Code2,
   Edit3,
   Eye,
@@ -11,6 +12,8 @@ import {
   History,
   ListChecks,
   Plus,
+  RefreshCw,
+  RotateCcw,
   Save,
   Trash2,
   Trophy,
@@ -27,7 +30,7 @@ import type {
 } from "@/lib/types";
 import { OJ_LANGUAGE_LABELS, OJ_LEVEL_LABELS } from "@/lib/types";
 import { OjVerdictBadge } from "../oj/OjVerdictBadge";
-import { OjSubmissionModal } from "../oj/OjSubmissionModal";
+import { OjSubmissionModal, formatTaipeiTime } from "../oj/OjSubmissionModal";
 
 interface TeacherOjClientProps {
   initialProblems: OjProblemAdminRecord[];
@@ -136,7 +139,7 @@ export function TeacherOjClient({
   initialScoreboard,
   initialSubmissions,
 }: TeacherOjClientProps) {
-  const [tab, setTab] = useState<"problems" | "scoreboard" | "submissions">("problems");
+  const [tab, setTab] = useState<"scoreboard" | "submissions" | "problems">("scoreboard");
   const [problems, setProblems] = useState<OjProblemAdminRecord[]>(initialProblems);
   const [scoreboard, setScoreboard] = useState<OjScoreboardPayload>(initialScoreboard);
   const [submissions, setSubmissions] = useState<OjSubmissionDetail[]>(initialSubmissions);
@@ -147,11 +150,64 @@ export function TeacherOjClient({
   const [importOpen, setImportOpen] = useState(false);
   const [importText, setImportText] = useState(SAMPLE_IMPORT_TEMPLATE);
   const [subFilterClass, setSubFilterClass] = useState<string>("");
+  const [subFilterStudent, setSubFilterStudent] = useState<string>("");
   const [subFilterProblem, setSubFilterProblem] = useState<string>("");
   const [subFilterVerdict, setSubFilterVerdict] = useState<string>("");
   const [loadingSubs, setLoadingSubs] = useState(false);
   const [loadingBoard, setLoadingBoard] = useState(false);
+  const [autoRefresh, setAutoRefresh] = useState(false);
+  const [onlyActiveProblems, setOnlyActiveProblems] = useState(() =>
+    initialScoreboard.rows.some((r) => Object.keys(r.cells).length > 0)
+  );
+  const [loadingCellSub, setLoadingCellSub] = useState(false);
   const [activeSub, setActiveSub] = useState<OjSubmissionDetail | null>(null);
+  const [lastRefreshedAt, setLastRefreshedAt] = useState<string>("");
+
+  const activeProblemIds = useMemo(() => {
+    const ids = new Set<number>();
+    for (const row of scoreboard.rows) {
+      for (const pidStr of Object.keys(row.cells)) {
+        ids.add(Number(pidStr));
+      }
+    }
+    return ids;
+  }, [scoreboard.rows]);
+
+  const visibleScoreboardProblems = useMemo(() => {
+    if (onlyActiveProblems && activeProblemIds.size > 0) {
+      return scoreboard.problems.filter((p) => activeProblemIds.has(p.id));
+    }
+    return scoreboard.problems;
+  }, [onlyActiveProblems, activeProblemIds, scoreboard.problems]);
+
+  const studentOptions = useMemo(() => {
+    const map = new Map<number, { id: number; name: string; username: string }>();
+    for (const r of scoreboard.rows) {
+      map.set(r.studentId, { id: r.studentId, name: r.displayName, username: r.username });
+    }
+    for (const s of submissions) {
+      if (s.user_id && !map.has(s.user_id)) {
+        map.set(s.user_id, {
+          id: s.user_id,
+          name: s.student_name || s.student_username || `學生 #${s.user_id}`,
+          username: s.student_username ?? "",
+        });
+      }
+    }
+    return Array.from(map.values()).sort((a, b) => a.username.localeCompare(b.username));
+  }, [scoreboard.rows, submissions]);
+
+  const kpi = useMemo(() => {
+    const studentCount = scoreboard.rows.length;
+    const submittedCount = scoreboard.rows.filter((r) => r.totalAttempts > 0).length;
+    const totalAcCount = scoreboard.rows.reduce((sum, r) => sum + r.solvedCount, 0);
+    const latestSub = submissions[0] ?? null;
+    return { studentCount, submittedCount, totalAcCount, latestSub };
+  }, [scoreboard.rows, submissions]);
+
+  const hasSubFilters = Boolean(
+    subFilterClass || subFilterStudent || subFilterProblem || subFilterVerdict
+  );
 
   const subtaskPointsSum = useMemo(() => {
     if (!editing) return 0;
@@ -329,7 +385,7 @@ export function TeacherOjClient({
     }
   }
 
-  async function refreshScoreboard(classId: number) {
+  const refreshScoreboard = useCallback(async (classId: number) => {
     setLoadingBoard(true);
     try {
       const res = await fetch(`/api/oj/scoreboard?classId=${classId}`);
@@ -339,42 +395,142 @@ export function TeacherOjClient({
     } finally {
       setLoadingBoard(false);
     }
-  }
+  }, []);
 
-  async function refreshSubmissions(next: {
-    classId?: string;
-    problemId?: string;
-    verdict?: string;
-  }) {
-    const cid = next.classId ?? subFilterClass;
-    const pid = next.problemId ?? subFilterProblem;
-    const vd = next.verdict ?? subFilterVerdict;
-    setLoadingSubs(true);
+  const refreshSubmissions = useCallback(
+    async (next: {
+      classId?: string;
+      studentId?: string;
+      problemId?: string;
+      verdict?: string;
+    }) => {
+      const cid = next.classId ?? subFilterClass;
+      const sid = next.studentId ?? subFilterStudent;
+      const pid = next.problemId ?? subFilterProblem;
+      const vd = next.verdict ?? subFilterVerdict;
+      setLoadingSubs(true);
+      try {
+        const qs = new URLSearchParams();
+        if (cid) qs.set("classId", cid);
+        if (sid) qs.set("studentId", sid);
+        if (pid) qs.set("problemId", pid);
+        if (vd) qs.set("verdict", vd);
+        const res = await fetch(`/api/teacher/oj/submissions?${qs.toString()}`);
+        if (res.ok) {
+          const d = await res.json();
+          setSubmissions((d.submissions ?? []) as OjSubmissionDetail[]);
+        }
+      } finally {
+        setLoadingSubs(false);
+      }
+    },
+    [subFilterClass, subFilterStudent, subFilterProblem, subFilterVerdict]
+  );
+
+  const handleRefreshAll = useCallback(async () => {
+    const tasks: Promise<void>[] = [refreshSubmissions({})];
+    if (scoreboard.selectedClassId) {
+      tasks.push(refreshScoreboard(scoreboard.selectedClassId));
+    }
+    await Promise.all(tasks);
+    const now = new Date();
+    const pad = (n: number) => String(n).padStart(2, "0");
+    setLastRefreshedAt(`${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`);
+  }, [refreshScoreboard, refreshSubmissions, scoreboard.selectedClassId]);
+
+  useEffect(() => {
+    if (!autoRefresh) return;
+    const timer = setInterval(() => {
+      void handleRefreshAll();
+    }, 15_000);
+    return () => clearInterval(timer);
+  }, [autoRefresh, handleRefreshAll]);
+
+  async function openStudentProblemSubmission(studentId: number, problemId: number) {
+    const cached = submissions.find(
+      (s) => s.user_id === studentId && s.problem_id === problemId
+    );
+    if (cached) {
+      setActiveSub(cached);
+      return;
+    }
+    setLoadingCellSub(true);
+    setError(null);
     try {
-      const qs = new URLSearchParams();
-      if (cid) qs.set("classId", cid);
-      if (pid) qs.set("problemId", pid);
-      if (vd) qs.set("verdict", vd);
-      const res = await fetch(`/api/teacher/oj/submissions?${qs.toString()}`);
+      const res = await fetch(
+        `/api/teacher/oj/submissions?studentId=${studentId}&problemId=${problemId}`
+      );
       if (res.ok) {
         const d = await res.json();
-        setSubmissions((d.submissions ?? []) as OjSubmissionDetail[]);
+        const found = ((d.submissions ?? []) as OjSubmissionDetail[])[0];
+        if (found) {
+          setActiveSub(found);
+        } else {
+          setError("找不到該學生在此題目的提交紀錄。");
+        }
+      } else {
+        setError("載入學生程式碼失敗。");
       }
     } finally {
-      setLoadingSubs(false);
+      setLoadingCellSub(false);
     }
+  }
+
+  function jumpToStudentSubmissions(studentId: number) {
+    const sid = String(studentId);
+    setSubFilterStudent(sid);
+    setSubFilterProblem("");
+    setSubFilterVerdict("");
+    setTab("submissions");
+    void refreshSubmissions({ studentId: sid, problemId: "", verdict: "" });
+  }
+
+  function resetSubmissionFilters() {
+    setSubFilterClass("");
+    setSubFilterStudent("");
+    setSubFilterProblem("");
+    setSubFilterVerdict("");
+    void refreshSubmissions({ classId: "", studentId: "", problemId: "", verdict: "" });
   }
 
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-extrabold text-white">實作判題（OJ）管理控台</h1>
+          <h1 className="text-xl font-extrabold text-white">實作判題（OJ）監看與題庫控台</h1>
           <p className="text-xs text-[#B8C5E0]">
-            管理 Python 3 / C++ 17 實作題、APCS 子題與隱藏測資，並檢視全班記分板與學生繳交的程式碼。
+            即時掌握全班作答進度、分數矩陣與最新提交，點選任一成績格或紀錄即可檢視完整程式碼與錯誤訊息。
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => void handleRefreshAll()}
+            disabled={loadingBoard || loadingSubs}
+            className="rail-btn inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold disabled:opacity-50"
+          >
+            <RefreshCw
+              className={`h-3.5 w-3.5 text-[#14B8C4] ${loadingBoard || loadingSubs ? "animate-spin" : ""}`}
+            />
+            <span>立即重新整理</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setAutoRefresh((prev) => !prev)}
+            aria-pressed={autoRefresh}
+            className={`inline-flex items-center gap-1.5 rounded border px-3 py-1.5 text-xs font-bold ui-transition ${
+              autoRefresh
+                ? "border-[#22B14C]/60 bg-[#22B14C]/18 text-[#4ADE80]"
+                : "rail-btn"
+            }`}
+          >
+            <span
+              className={`h-2 w-2 rounded-full ${
+                autoRefresh ? "bg-[#4ADE80] animate-pulse" : "bg-[#7E91B8]"
+              }`}
+            />
+            <span>自動更新 (15秒)</span>
+          </button>
           <button
             type="button"
             onClick={() => {
@@ -397,6 +553,13 @@ export function TeacherOjClient({
         </div>
       </div>
 
+      {lastRefreshedAt && (
+        <div className="text-[11px] font-code text-[#7E91B8]">
+          上次更新：{lastRefreshedAt}
+          {autoRefresh ? "（每 15 秒自動更新中）" : ""}
+        </div>
+      )}
+
       {error && (
         <div className="rounded border border-[#E21D2D]/50 bg-[#E21D2D]/15 px-3 py-2 text-xs text-[#FF7A85]">
           {error}
@@ -411,9 +574,9 @@ export function TeacherOjClient({
       {/* Tabs */}
       <div className="flex items-center gap-1 border-b border-white/20 overflow-x-auto">
         {[
+          { id: "scoreboard" as const, label: "班級即時監看", icon: Trophy },
+          { id: "submissions" as const, label: `學生提交與程式碼 (${submissions.length})`, icon: History },
           { id: "problems" as const, label: `題目與測資管理 (${problems.length})`, icon: ListChecks },
-          { id: "scoreboard" as const, label: "班級記分板", icon: Trophy },
-          { id: "submissions" as const, label: `學生程式碼檢視 (${submissions.length})`, icon: History },
         ].map((item) => {
           const Icon = item.icon;
           const active = tab === item.id;
@@ -529,42 +692,133 @@ export function TeacherOjClient({
         </div>
       )}
 
-      {/* Tab 2: Class Scoreboard */}
+      {/* Tab 1: Class Live Monitor & Scoreboard */}
       {tab === "scoreboard" && (
-        <div className="space-y-3">
+        <div className="space-y-4">
           {classes.length === 0 ? (
             <div className="rail-frame p-6 text-center text-sm text-[#B8C5E0]">
               尚未建立任何班級。
             </div>
           ) : (
             <>
-              <div className="flex flex-wrap items-center gap-2">
-                <label className="text-xs font-bold text-[#B8C5E0]">選擇班級：</label>
-                <select
-                  value={scoreboard.selectedClassId ?? ""}
-                  onChange={(e) => refreshScoreboard(Number(e.target.value))}
-                  className="rounded border border-white/25 bg-[#070C22]/85 px-3 py-1.5 text-xs font-bold text-white"
-                >
-                  {classes.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name} ({c.join_code})
-                    </option>
-                  ))}
-                </select>
-                {loadingBoard && <span className="text-xs text-[#7E91B8]">更新中…</span>}
+              {/* Compact 4-card KPI strip */}
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                <div className="rail-frame p-3.5">
+                  <div className="text-[11px] font-bold text-[#B8C5E0]">班級學生數</div>
+                  <div className="mt-1 font-display text-2xl font-extrabold text-white tabular-nums">
+                    {kpi.studentCount}
+                  </div>
+                </div>
+                <div className="rail-frame p-3.5">
+                  <div className="text-[11px] font-bold text-[#B8C5E0]">已提交人數</div>
+                  <div className="mt-1 font-display text-2xl font-extrabold text-[#7AA4FF] tabular-nums">
+                    {kpi.submittedCount}
+                    <span className="ml-1 text-sm font-bold text-[#7E91B8]">
+                      / {kpi.studentCount}
+                    </span>
+                  </div>
+                </div>
+                <div className="rail-frame p-3.5">
+                  <div className="text-[11px] font-bold text-[#B8C5E0]">累計 AC 題次</div>
+                  <div className="mt-1 font-display text-2xl font-extrabold text-[#4ADE80] tabular-nums">
+                    {kpi.totalAcCount}
+                  </div>
+                </div>
+                <div className="rail-frame p-3.5 min-w-0">
+                  <div className="text-[11px] font-bold text-[#B8C5E0]">最新一筆提交</div>
+                  {kpi.latestSub ? (
+                    <button
+                      type="button"
+                      onClick={() => setActiveSub(kpi.latestSub)}
+                      className="mt-1 w-full text-left group min-w-0"
+                    >
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="text-xs font-extrabold text-white group-hover:text-[#7AA4FF] truncate">
+                          {kpi.latestSub.student_name}
+                        </span>
+                        <span className="font-code text-[11px] font-bold text-[#7AA4FF]">
+                          {kpi.latestSub.problem_code}
+                        </span>
+                        <OjVerdictBadge verdict={kpi.latestSub.verdict} />
+                      </div>
+                      <div className="mt-0.5 font-code text-[10px] text-[#7E91B8] truncate">
+                        {formatTaipeiTime(kpi.latestSub.created_at, false)} · 點擊檢視程式碼 →
+                      </div>
+                    </button>
+                  ) : (
+                    <div className="mt-1 text-xs text-[#7E91B8]">尚無提交紀錄</div>
+                  )}
+                </div>
               </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <label className="text-xs font-bold text-[#B8C5E0]">選擇班級：</label>
+                  <select
+                    value={scoreboard.selectedClassId ?? ""}
+                    onChange={(e) => refreshScoreboard(Number(e.target.value))}
+                    className="rounded border border-white/25 bg-[#070C22]/85 px-3 py-1.5 text-xs font-bold text-white"
+                  >
+                    {classes.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name} ({c.join_code})
+                      </option>
+                    ))}
+                  </select>
+                  {loadingBoard && <span className="text-xs text-[#7E91B8]">更新中…</span>}
+                  {loadingCellSub && <span className="text-xs text-[#7AA4FF]">載入程式碼中…</span>}
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-[11px] font-code text-[#7E91B8] tabular-nums">
+                    顯示 {visibleScoreboardProblems.length} / {scoreboard.problems.length} 題
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setOnlyActiveProblems((prev) => !prev)}
+                    aria-pressed={onlyActiveProblems}
+                    className={`rounded border px-2.5 py-1 text-xs font-bold ui-transition ${
+                      onlyActiveProblems
+                        ? "border-[#1E5BFF]/60 bg-[#1E5BFF]/20 text-[#7AA4FF]"
+                        : "rail-btn"
+                    }`}
+                  >
+                    {onlyActiveProblems ? "只顯示有作答的題目 ✓" : "只顯示有作答的題目"}
+                  </button>
+                </div>
+              </div>
+
+              {onlyActiveProblems && activeProblemIds.size === 0 && (
+                <div className="rounded border border-white/15 bg-white/[0.03] px-3 py-2 text-xs text-[#B8C5E0] flex flex-wrap items-center justify-between gap-2">
+                  <span>此班級目前尚無任何實作提交紀錄，暫時顯示全部題目。</span>
+                  <button
+                    type="button"
+                    onClick={() => setOnlyActiveProblems(false)}
+                    className="font-bold text-[#7AA4FF] hover:underline"
+                  >
+                    切換為顯示全部 {scoreboard.problems.length} 題
+                  </button>
+                </div>
+              )}
 
               <div className="rail-frame overflow-x-auto">
                 <table className="w-full min-w-[640px] text-left text-xs">
                   <thead>
                     <tr className="border-b border-white/20 bg-[#070C22]/75 text-[#B8C5E0]">
-                      <th className="px-3 py-2.5 w-14 text-center">名次</th>
-                      <th className="px-3 py-2.5">學生</th>
-                      <th className="px-3 py-2.5 w-20 text-center">AC 題數</th>
-                      <th className="px-3 py-2.5 w-20 text-right">總分</th>
-                      {scoreboard.problems.map((p) => (
-                        <th key={p.id} className="px-2 py-2.5 text-center font-code min-w-[72px]">
-                          {p.code}
+                      <th className="px-3 py-2.5 min-w-[56px] text-center whitespace-nowrap">名次</th>
+                      <th className="px-3 py-2.5 min-w-[160px] whitespace-nowrap">學生（點姓名看紀錄）</th>
+                      <th className="px-3 py-2.5 min-w-[80px] text-center whitespace-nowrap">AC 題數</th>
+                      <th className="px-3 py-2.5 min-w-[68px] text-right whitespace-nowrap">總分</th>
+                      {visibleScoreboardProblems.map((p) => (
+                        <th
+                          key={p.id}
+                          title={`${p.code} ${p.title}`}
+                          className="px-2 py-2.5 text-center min-w-[92px] max-w-[120px]"
+                        >
+                          <div className="font-code font-bold text-[#7AA4FF]">{p.code}</div>
+                          <div className="mt-0.5 truncate text-[10px] font-normal text-[#7E91B8]">
+                            {p.title}
+                          </div>
                         </th>
                       ))}
                     </tr>
@@ -576,18 +830,27 @@ export function TeacherOjClient({
                           {row.rank}
                         </td>
                         <td className="px-3 py-2.5">
-                          <div className="font-bold text-white">{row.displayName}</div>
-                          <div className="font-code text-[10px] text-[#7E91B8]">
-                            {row.username}
-                          </div>
+                          <button
+                            type="button"
+                            onClick={() => jumpToStudentSubmissions(row.studentId)}
+                            className="text-left group"
+                            title={`查看 ${row.displayName} 的所有提交紀錄`}
+                          >
+                            <div className="font-bold text-white group-hover:text-[#7AA4FF] group-hover:underline">
+                              {row.displayName}
+                            </div>
+                            <div className="font-code text-[10px] text-[#7E91B8]">
+                              {row.username}
+                            </div>
+                          </button>
                         </td>
-                        <td className="px-3 py-2.5 text-center font-code font-bold text-[#4ADE80]">
+                        <td className="px-3 py-2.5 text-center font-code font-bold text-[#4ADE80] tabular-nums">
                           {row.solvedCount}
                         </td>
-                        <td className="px-3 py-2.5 text-right font-code font-bold text-white">
+                        <td className="px-3 py-2.5 text-right font-code font-bold text-white tabular-nums">
                           {row.totalScore}
                         </td>
-                        {scoreboard.problems.map((p) => {
+                        {visibleScoreboardProblems.map((p) => {
                           const cell = row.cells[p.id];
                           if (!cell) {
                             return (
@@ -598,16 +861,25 @@ export function TeacherOjClient({
                           }
                           const tone =
                             cell.status === "AC"
-                              ? "bg-[#22B14C]/18 text-[#4ADE80] border-[#22B14C]/40"
+                              ? "bg-[#22B14C]/18 text-[#4ADE80] border-[#22B14C]/40 hover:border-[#4ADE80]"
                               : cell.status === "PA"
-                                ? "bg-[#FFC20E]/18 text-[#FFD452] border-[#FFC20E]/40"
-                                : "bg-[#E21D2D]/16 text-[#FF7A85] border-[#E21D2D]/40";
+                                ? "bg-[#FFC20E]/18 text-[#FFD452] border-[#FFC20E]/40 hover:border-[#FFD452]"
+                                : "bg-[#E21D2D]/16 text-[#FF7A85] border-[#E21D2D]/40 hover:border-[#FF7A85]";
                           return (
                             <td key={p.id} className="px-1.5 py-2 text-center">
-                              <div className={`rounded border px-1.5 py-1 font-code ${tone}`}>
-                                <div className="font-extrabold">{cell.bestScore}</div>
-                                <div className="text-[10px] opacity-80">{cell.attempts} 次</div>
-                              </div>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  void openStudentProblemSubmission(row.studentId, p.id)
+                                }
+                                title={`點擊檢視 ${row.displayName} 在 ${p.code} 的最新程式碼`}
+                                className={`w-full rounded border px-1.5 py-1 font-code ui-transition cursor-pointer ${tone}`}
+                              >
+                                <div className="font-extrabold tabular-nums">{cell.bestScore}</div>
+                                <div className="text-[10px] opacity-80 tabular-nums">
+                                  {cell.attempts} 次
+                                </div>
+                              </button>
                             </td>
                           );
                         })}
@@ -616,12 +888,15 @@ export function TeacherOjClient({
                   </tbody>
                 </table>
               </div>
+              <div className="text-[11px] text-[#7E91B8]">
+                小提示：點選任何有作答的成績格，可直接彈出該生在此題最新繳交的程式碼與錯誤輸出；點選學生姓名則切換至該生完整提交紀錄。
+              </div>
             </>
           )}
         </div>
       )}
 
-      {/* Tab 3: Student Submissions Inspector */}
+      {/* Tab 2: Student Submissions Inspector */}
       {tab === "submissions" && (
         <div className="space-y-3">
           <div className="flex flex-wrap items-center gap-2">
@@ -629,7 +904,7 @@ export function TeacherOjClient({
               value={subFilterClass}
               onChange={(e) => {
                 setSubFilterClass(e.target.value);
-                refreshSubmissions({ classId: e.target.value });
+                void refreshSubmissions({ classId: e.target.value });
               }}
               aria-label="班級篩選"
               className="rounded border border-white/25 bg-[#070C22]/85 px-2.5 py-1.5 text-xs font-bold text-white"
@@ -643,10 +918,27 @@ export function TeacherOjClient({
             </select>
 
             <select
+              value={subFilterStudent}
+              onChange={(e) => {
+                setSubFilterStudent(e.target.value);
+                void refreshSubmissions({ studentId: e.target.value });
+              }}
+              aria-label="學生篩選"
+              className="rounded border border-white/25 bg-[#070C22]/85 px-2.5 py-1.5 text-xs font-bold text-white"
+            >
+              <option value="">全部學生</option>
+              {studentOptions.map((st) => (
+                <option key={st.id} value={st.id}>
+                  {st.name} ({st.username})
+                </option>
+              ))}
+            </select>
+
+            <select
               value={subFilterProblem}
               onChange={(e) => {
                 setSubFilterProblem(e.target.value);
-                refreshSubmissions({ problemId: e.target.value });
+                void refreshSubmissions({ problemId: e.target.value });
               }}
               aria-label="題目篩選"
               className="rounded border border-white/25 bg-[#070C22]/85 px-2.5 py-1.5 text-xs font-bold text-white"
@@ -663,7 +955,7 @@ export function TeacherOjClient({
               value={subFilterVerdict}
               onChange={(e) => {
                 setSubFilterVerdict(e.target.value);
-                refreshSubmissions({ verdict: e.target.value });
+                void refreshSubmissions({ verdict: e.target.value });
               }}
               aria-label="結果篩選"
               className="rounded border border-white/25 bg-[#070C22]/85 px-2.5 py-1.5 text-xs font-bold text-white"
@@ -678,67 +970,112 @@ export function TeacherOjClient({
               )}
             </select>
 
+            {hasSubFilters && (
+              <button
+                type="button"
+                onClick={resetSubmissionFilters}
+                className="rail-btn inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-bold"
+              >
+                <RotateCcw className="h-3 w-3" />
+                <span>重設篩選</span>
+              </button>
+            )}
+
             {loadingSubs && <span className="text-xs text-[#7E91B8]">篩選中…</span>}
           </div>
 
           <div className="rail-frame overflow-x-auto">
-            <table className="w-full min-w-[700px] text-left text-xs">
+            <table className="w-full min-w-[780px] text-left text-xs">
               <thead>
                 <tr className="border-b border-white/20 bg-[#070C22]/75 text-[#B8C5E0]">
-                  <th className="px-3 py-2.5 w-14">#</th>
+                  <th className="px-3 py-2.5 w-12">#</th>
                   <th className="px-3 py-2.5">學生</th>
                   <th className="px-3 py-2.5">題目</th>
-                  <th className="px-3 py-2.5 w-24">結果</th>
+                  <th className="px-3 py-2.5 w-28">結果</th>
+                  <th className="px-3 py-2.5 w-20 text-center">通過測資</th>
                   <th className="px-3 py-2.5 w-16 text-right">得分</th>
                   <th className="px-3 py-2.5 w-24">語言</th>
                   <th className="px-3 py-2.5 w-20 text-right">耗時</th>
-                  <th className="px-3 py-2.5 w-36">提交時間</th>
-                  <th className="px-4 py-2.5 w-24 text-right">程式碼</th>
+                  <th className="px-3 py-2.5 w-40">提交時間 (台灣)</th>
+                  <th className="px-4 py-2.5 w-28 text-right">操作</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-white/10">
-                {submissions.map((s) => (
-                  <tr key={s.id} className="hover:bg-white/[0.03]">
-                    <td className="px-3 py-2.5 font-code text-[#7E91B8]">{s.id}</td>
-                    <td className="px-3 py-2.5">
-                      <div className="font-bold text-white">{s.student_name}</div>
-                      <div className="font-code text-[10px] text-[#7E91B8]">
-                        {s.student_username}
-                      </div>
-                    </td>
-                    <td className="px-3 py-2.5 font-bold text-white">
-                      <span className="font-code text-[#7AA4FF] mr-1">{s.problem_code}</span>
-                      {s.problem_title}
-                    </td>
-                    <td className="px-3 py-2.5">
-                      <OjVerdictBadge verdict={s.verdict} />
-                    </td>
-                    <td className="px-3 py-2.5 text-right font-code font-bold text-white">
-                      {s.score}
-                    </td>
-                    <td className="px-3 py-2.5 font-code text-[#B8C5E0]">
-                      {OJ_LANGUAGE_LABELS[s.language]}
-                    </td>
-                    <td className="px-3 py-2.5 text-right font-code text-[#B8C5E0]">
-                      {s.runtime_ms} ms
-                    </td>
-                    <td className="px-3 py-2.5 font-code text-[11px] text-[#7E91B8]">
-                      {s.created_at}
-                    </td>
-                    <td className="px-4 py-2.5 text-right">
-                      <button
-                        type="button"
-                        onClick={() => setActiveSub(s)}
-                        className="text-xs font-bold text-[#7AA4FF] hover:underline"
-                      >
-                        檢視 →
-                      </button>
-                    </td>
-                  </tr>
-                ))}
+                {submissions.map((s) => {
+                  const hasErrMsg =
+                    Boolean(s.compile_output) ||
+                    s.case_results.some((cr) => Boolean(cr.stderrPreview));
+                  return (
+                    <tr key={s.id} className="hover:bg-white/[0.03]">
+                      <td className="px-3 py-2.5 font-code text-[#7E91B8] tabular-nums">{s.id}</td>
+                      <td className="px-3 py-2.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (s.user_id) {
+                              const sid = String(s.user_id);
+                              setSubFilterStudent(sid);
+                              void refreshSubmissions({ studentId: sid });
+                            }
+                          }}
+                          className="text-left group"
+                        >
+                          <div className="font-bold text-white group-hover:text-[#7AA4FF]">
+                            {s.student_name}
+                          </div>
+                          <div className="font-code text-[10px] text-[#7E91B8]">
+                            {s.student_username}
+                          </div>
+                        </button>
+                      </td>
+                      <td className="px-3 py-2.5 font-bold text-white">
+                        <span className="font-code text-[#7AA4FF] mr-1">{s.problem_code}</span>
+                        {s.problem_title}
+                      </td>
+                      <td className="px-3 py-2.5">
+                        <div className="flex flex-wrap items-center gap-1">
+                          <OjVerdictBadge verdict={s.verdict} />
+                          {hasErrMsg && (
+                            <span
+                              title="含錯誤訊息 / Traceback，點選看程式碼檢視詳情"
+                              className="inline-flex items-center gap-0.5 rounded border border-[#E21D2D]/40 bg-[#E21D2D]/15 px-1.5 py-0.5 text-[10px] font-bold text-[#FF7A85]"
+                            >
+                              <AlertTriangle className="h-2.5 w-2.5" />
+                              錯誤訊息
+                            </span>
+                          )}
+                        </div>
+                      </td>
+                      <td className="px-3 py-2.5 text-center font-code text-[#B8C5E0] tabular-nums">
+                        {s.passed_cases} / {s.total_cases}
+                      </td>
+                      <td className="px-3 py-2.5 text-right font-code font-bold text-white tabular-nums">
+                        {s.score}
+                      </td>
+                      <td className="px-3 py-2.5 font-code text-[#B8C5E0]">
+                        {OJ_LANGUAGE_LABELS[s.language]}
+                      </td>
+                      <td className="px-3 py-2.5 text-right font-code text-[#B8C5E0] tabular-nums">
+                        {s.runtime_ms} ms
+                      </td>
+                      <td className="px-3 py-2.5 font-code text-[11px] text-[#7E91B8] tabular-nums">
+                        {formatTaipeiTime(s.created_at)}
+                      </td>
+                      <td className="px-4 py-2.5 text-right whitespace-nowrap">
+                        <button
+                          type="button"
+                          onClick={() => setActiveSub(s)}
+                          className="text-xs font-bold text-[#7AA4FF] hover:underline"
+                        >
+                          看程式碼 →
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
                 {submissions.length === 0 && (
                   <tr>
-                    <td colSpan={9} className="px-4 py-8 text-center text-[#7E91B8]">
+                    <td colSpan={10} className="px-4 py-8 text-center text-[#7E91B8]">
                       目前沒有符合篩選條件的學生提交紀錄。
                     </td>
                   </tr>

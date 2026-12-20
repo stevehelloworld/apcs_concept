@@ -1,10 +1,30 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Clock, Cpu, X } from "lucide-react";
+import { Check, Clock, Copy, Cpu, X } from "lucide-react";
 import type { OjSubmissionDetail } from "@/lib/types";
 import { OJ_LANGUAGE_LABELS } from "@/lib/types";
 import { OjVerdictBadge } from "./OjVerdictBadge";
+
+export function formatTaipeiTime(raw: string | null | undefined, includeYear = true): string {
+  if (!raw) return "—";
+  const m = raw.match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2}):(\d{2})/);
+  if (!m) return raw;
+  const utcMs = Date.UTC(
+    Number(m[1]),
+    Number(m[2]) - 1,
+    Number(m[3]),
+    Number(m[4]),
+    Number(m[5]),
+    Number(m[6])
+  );
+  const tw = new Date(utcMs + 8 * 60 * 60 * 1000);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const datePart = includeYear
+    ? `${tw.getUTCFullYear()}-${pad(tw.getUTCMonth() + 1)}-${pad(tw.getUTCDate())}`
+    : `${pad(tw.getUTCMonth() + 1)}/${pad(tw.getUTCDate())}`;
+  return `${datePart} ${pad(tw.getUTCHours())}:${pad(tw.getUTCMinutes())}:${pad(tw.getUTCSeconds())}`;
+}
 
 interface OjSubmissionModalProps {
   submissionId: number | null;
@@ -20,6 +40,18 @@ export function OjSubmissionModal({
   const [detail, setDetail] = useState<OjSubmissionDetail | null>(initialDetail);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+
+  async function handleCopyCode() {
+    if (!detail?.code) return;
+    try {
+      await navigator.clipboard.writeText(detail.code);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    } catch {
+      // ignore clipboard errors
+    }
+  }
 
   useEffect(() => {
     if (initialDetail) {
@@ -127,7 +159,9 @@ export function OjSubmissionModal({
                 <span className="tabular-nums">
                   通過測資：{detail.passed_cases} / {detail.total_cases}
                 </span>
-                <span className="font-code text-[#7E91B8]">{detail.created_at}</span>
+                <span className="font-code text-[#7E91B8]">
+                  {formatTaipeiTime(detail.created_at)} (台灣時間)
+                </span>
               </div>
 
               {detail.compile_output && (
@@ -139,38 +173,130 @@ export function OjSubmissionModal({
                 </div>
               )}
 
-              {detail.case_results.length > 0 && (
-                <div className="space-y-2">
-                  <div className="text-xs font-bold text-[#B8C5E0]">測資執行明細</div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
-                    {detail.case_results.map((cr) => (
-                      <div
-                        key={`${cr.caseId}-${cr.caseIndex}`}
-                        className="rail-well p-2.5 flex items-center justify-between gap-2 text-xs"
-                      >
-                        <div className="min-w-0">
-                          <div className="font-bold text-white truncate">
-                            #{cr.caseIndex}{" "}
-                            <span className="font-normal text-[#7E91B8]">
-                              {cr.isSample ? "範例" : "隱藏"} · 子題 {cr.subtaskGroup}
-                            </span>
+              {detail.case_results.length > 0 && (() => {
+                const diagCases = detail.case_results.filter(
+                  (cr) =>
+                    Boolean(cr.stderrPreview) ||
+                    (cr.isSample &&
+                      cr.verdict !== "AC" &&
+                      (cr.actualPreview !== undefined || cr.expectedPreview !== undefined))
+                );
+                return (
+                  <div className="space-y-3">
+                    <div className="text-xs font-bold text-[#B8C5E0]">測資執行明細</div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
+                      {detail.case_results.map((cr) => (
+                        <div
+                          key={`${cr.caseId}-${cr.caseIndex}`}
+                          className="rail-well p-2.5 flex items-center justify-between gap-2 text-xs"
+                        >
+                          <div className="min-w-0">
+                            <div className="font-bold text-white truncate">
+                              #{cr.caseIndex}{" "}
+                              <span className="font-normal text-[#7E91B8]">
+                                {cr.isSample ? "範例" : "隱藏"} · 子題 {cr.subtaskGroup}
+                              </span>
+                            </div>
+                            <div className="font-code text-[11px] text-[#7E91B8] tabular-nums">
+                              {cr.runtimeMs} ms · {Math.round((cr.memoryKb / 1024) * 10) / 10} MB
+                            </div>
                           </div>
-                          <div className="font-code text-[11px] text-[#7E91B8] tabular-nums">
-                            {cr.runtimeMs} ms · {Math.round(cr.memoryKb / 1024 * 10) / 10} MB
-                          </div>
+                          <OjVerdictBadge verdict={cr.verdict} />
                         </div>
-                        <OjVerdictBadge verdict={cr.verdict} />
+                      ))}
+                    </div>
+
+                    {diagCases.length > 0 && (
+                      <div className="space-y-2">
+                        <div className="text-xs font-bold text-[#FF7A85]">
+                          錯誤輸出 / 範例輸出比對
+                        </div>
+                        {diagCases.map((cr) => (
+                          <div
+                            key={`diag-${cr.caseId}-${cr.caseIndex}`}
+                            className="rail-well border-[#E21D2D]/35 p-3 space-y-2 text-xs"
+                          >
+                            <div className="flex items-center gap-2">
+                              <span className="font-code font-bold text-white">
+                                測資 #{cr.caseIndex}
+                              </span>
+                              <span className="text-[11px] text-[#7E91B8]">
+                                {cr.isSample ? "公開範例" : "隱藏測資"} · 子題 {cr.subtaskGroup}
+                              </span>
+                              <OjVerdictBadge verdict={cr.verdict} />
+                            </div>
+                            {cr.stderrPreview && (
+                              <div>
+                                <div className="mb-1 text-[10px] font-bold text-[#FF7A85]">
+                                  錯誤訊息 (stderr)
+                                </div>
+                                <pre className="overflow-x-auto whitespace-pre-wrap rounded border border-[#E21D2D]/30 bg-[#E21D2D]/10 p-2 font-code text-[11px] text-[#FF7A85]">
+                                  {cr.stderrPreview}
+                                </pre>
+                              </div>
+                            )}
+                            {cr.isSample &&
+                              cr.verdict !== "AC" &&
+                              (cr.actualPreview !== undefined || cr.expectedPreview !== undefined) && (
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                  <div>
+                                    <div className="mb-1 text-[10px] font-bold text-[#7E91B8]">
+                                      學生輸出 (stdout)
+                                    </div>
+                                    <pre className="overflow-x-auto whitespace-pre rounded border border-white/15 bg-[#0B1230] p-2 font-code text-[11px] text-white max-h-[140px]">
+                                      {cr.actualPreview || "(無輸出)"}
+                                    </pre>
+                                  </div>
+                                  <div>
+                                    <div className="mb-1 text-[10px] font-bold text-[#7E91B8]">
+                                      預期輸出
+                                    </div>
+                                    <pre className="overflow-x-auto whitespace-pre rounded border border-white/15 bg-[#0B1230] p-2 font-code text-[11px] text-[#4ADE80] max-h-[140px]">
+                                      {cr.expectedPreview ?? ""}
+                                    </pre>
+                                  </div>
+                                </div>
+                              )}
+                          </div>
+                        ))}
                       </div>
-                    ))}
+                    )}
                   </div>
-                </div>
-              )}
+                );
+              })()}
 
               <div className="space-y-1.5">
-                <div className="text-xs font-bold text-[#B8C5E0]">繳交程式碼</div>
-                <pre className="rail-well overflow-x-auto p-3 font-code text-xs leading-relaxed text-white max-h-[360px]">
-                  {detail.code}
-                </pre>
+                <div className="flex items-center justify-between gap-2">
+                  <div className="text-xs font-bold text-[#B8C5E0]">繳交程式碼</div>
+                  <button
+                    type="button"
+                    onClick={handleCopyCode}
+                    className="rail-btn inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-bold"
+                  >
+                    {copied ? (
+                      <Check className="h-3 w-3 text-[#4ADE80]" />
+                    ) : (
+                      <Copy className="h-3 w-3" />
+                    )}
+                    <span>{copied ? "已複製" : "複製程式碼"}</span>
+                  </button>
+                </div>
+                <div className="rail-well overflow-auto max-h-[380px]">
+                  <table className="w-full border-collapse font-code text-xs leading-relaxed">
+                    <tbody>
+                      {detail.code.replace(/\r\n/g, "\n").split("\n").map((line, idx) => (
+                        <tr key={idx}>
+                          <td className="select-none border-r border-white/10 bg-[#070C22]/80 px-2.5 py-0.5 text-right align-top text-[#7E91B8] tabular-nums w-10">
+                            {idx + 1}
+                          </td>
+                          <td className="px-3 py-0.5 text-white whitespace-pre align-top">
+                            {line || " "}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               </div>
             </>
           )}
