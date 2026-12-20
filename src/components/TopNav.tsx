@@ -167,7 +167,7 @@ export function TopNav({ initialUser }: TopNavProps) {
       <header className="sticky top-0 z-40 h-[52px] border-b border-white/20 bg-[#0B1230]/95 backdrop-blur-md">
         <div className="mx-auto flex h-full max-w-[1520px] items-center justify-between gap-2 px-3 sm:px-5">
           {/* Left: Brand + Desktop Navigation */}
-          <div className="flex items-center gap-4 sm:gap-6 min-w-0">
+          <div className="flex items-center gap-2.5 lg:gap-4 xl:gap-6 min-w-0">
             <Link
               href="/"
               className="flex items-center gap-2 text-white ui-transition hover:opacity-85 shrink-0"
@@ -210,12 +210,12 @@ export function TopNav({ initialUser }: TopNavProps) {
                   strokeWidth="2"
                 />
               </svg>
-              <span className="font-display text-base sm:text-lg font-extrabold tracking-widest text-white">
+              <span className="font-display text-sm lg:text-base xl:text-lg font-extrabold tracking-widest text-white">
                 APCS RAIL
               </span>
             </Link>
 
-            <nav className="hidden md:flex items-center gap-1 shrink-0" aria-label="主導覽列">
+            <nav className="hidden md:flex items-center gap-0.5 lg:gap-1 shrink-0" aria-label="主導覽列">
               {navItems.map((item) => {
                 const Icon = item.icon;
                 const isActive = item.exact
@@ -225,7 +225,7 @@ export function TopNav({ initialUser }: TopNavProps) {
                   <Link
                     key={item.href}
                     href={item.href}
-                    className={`relative flex items-center gap-1.5 rounded px-2.5 py-1.5 text-xs font-bold whitespace-nowrap shrink-0 ui-transition ${
+                    className={`relative flex items-center gap-1.5 rounded px-1.5 lg:px-2.5 py-1.5 text-xs font-bold whitespace-nowrap shrink-0 ui-transition ${
                       isActive
                         ? "bg-white/10 text-white"
                         : "text-[#B8C5E0] hover:bg-white/[0.04] hover:text-white"
@@ -256,7 +256,7 @@ export function TopNav({ initialUser }: TopNavProps) {
               className="rail-btn inline-flex items-center gap-1 px-2 py-1 font-code text-xs font-bold"
             >
               <Type className="h-3.5 w-3.5" strokeWidth={2.2} />
-              <span className="hidden sm:inline">大字</span>
+              <span className="hidden xl:inline">大字</span>
             </button>
 
             <button
@@ -270,12 +270,12 @@ export function TopNav({ initialUser }: TopNavProps) {
               {themeMode === "bright" ? (
                 <>
                   <Moon className="h-3.5 w-3.5" strokeWidth={2} />
-                  <span className="hidden sm:inline">深藍</span>
+                  <span className="hidden xl:inline">深藍</span>
                 </>
               ) : (
                 <>
                   <Sun className="h-3.5 w-3.5 text-[#FFC20E]" strokeWidth={2} />
-                  <span className="hidden sm:inline">亮底</span>
+                  <span className="hidden xl:inline">亮底</span>
                 </>
               )}
             </button>
@@ -291,7 +291,7 @@ export function TopNav({ initialUser }: TopNavProps) {
               }`}
             >
               <PenTool className="h-3.5 w-3.5" strokeWidth={2.2} />
-              <span className="hidden lg:inline">畫筆</span>
+              <span className="hidden xl:inline">畫筆</span>
             </button>
 
             <button
@@ -299,10 +299,10 @@ export function TopNav({ initialUser }: TopNavProps) {
               onClick={() => setQuickJumpOpen(true)}
               aria-label="開啟課堂速跳控台"
               title="課堂速跳 (Shift+G)"
-              className="rail-btn inline-flex items-center gap-1.5 px-2.5 py-1 font-code text-xs font-bold"
+              className="rail-btn inline-flex items-center gap-1.5 px-2 xl:px-2.5 py-1 font-code text-xs font-bold"
             >
               <Compass className="h-3.5 w-3.5 text-[#14B8C4]" strokeWidth={2.2} />
-              <span className="hidden sm:inline">速跳</span>
+              <span className="hidden xl:inline">速跳</span>
               <span className="hidden xl:inline text-[10px] text-[#7E91B8]">
                 Shift+G
               </span>
@@ -310,7 +310,7 @@ export function TopNav({ initialUser }: TopNavProps) {
 
             {initialUser ? (
               <div className="flex items-center gap-1.5 pl-1">
-                <span className="hidden lg:inline-flex items-center gap-1.5 rounded border border-white/20 px-2 py-1 text-xs font-bold text-white max-w-[130px]">
+                <span className="hidden lg:inline-flex items-center gap-1.5 rounded border border-white/20 px-2 py-1 text-xs font-bold text-white max-w-[116px] xl:max-w-[136px]">
                   {initialUser.role === "teacher" ? (
                     <GraduationCap
                       className="h-3.5 w-3.5 text-[#4ADE80] shrink-0"
@@ -326,10 +326,10 @@ export function TopNav({ initialUser }: TopNavProps) {
                   onClick={handleLogout}
                   disabled={loggingOut}
                   aria-label="登出"
-                  className="rail-btn inline-flex items-center gap-1 px-2.5 py-1 text-xs font-bold disabled:opacity-50"
+                  className="rail-btn inline-flex items-center gap-1 px-2 lg:px-2.5 py-1 text-xs font-bold disabled:opacity-50"
                 >
                   <LogOut className="h-3.5 w-3.5" strokeWidth={2} />
-                  <span className="hidden sm:inline">登出</span>
+                  <span className="hidden lg:inline">登出</span>
                 </button>
               </div>
             ) : (

@@ -426,9 +426,16 @@ html[data-theme="bright"] .text-\[\#5EEAD4\] {
 html[data-theme="bright"] .bg-\[\#070C22\],
 html[data-theme="bright"] .bg-\[\#070C22\]\/70,
 html[data-theme="bright"] .bg-\[\#070C22\]\/75,
+html[data-theme="bright"] .bg-\[\#070C22\]\/80,
 html[data-theme="bright"] .bg-\[\#070C22\]\/85,
+html[data-theme="bright"] .bg-\[\#070C22\]\/90,
 html[data-theme="bright"] .bg-\[\#070C22\]\/95 {
   background-color: #F1F5F9;
+}
+
+html[data-theme="bright"] textarea::placeholder,
+html[data-theme="bright"] input::placeholder {
+  color: #64748B;
 }
 
 html[data-theme="bright"] .bg-\[\#0B1230\],
