@@ -4,13 +4,14 @@ import { getDb } from "@/lib/db";
 import {
   getTeacherAiConfigStatus,
   saveTeacherAiKey,
+  saveTeacherCloudflareConfig,
   type OjAiProviderKey,
 } from "@/lib/oj-ai";
 
 export const dynamic = "force-dynamic";
 
 function isValidProvider(val: unknown): val is OjAiProviderKey {
-  return val === "gemini" || val === "groq" || val === "openrouter";
+  return val === "gemini" || val === "groq" || val === "openrouter" || val === "cloudflare";
 }
 
 export async function GET(req: Request) {
@@ -38,13 +39,31 @@ export async function POST(req: Request) {
     const body = (await req.json().catch(() => ({}))) as {
       provider?: string;
       apiKey?: string;
+      apiToken?: string;
+      accountId?: string;
+      clear?: boolean;
     };
     if (!isValidProvider(body.provider)) {
       return NextResponse.json({ error: "不支援的 AI 服務商。" }, { status: 400 });
     }
-    const apiKey = typeof body.apiKey === "string" ? body.apiKey : "";
     const db = await getDb();
-    const saved = await saveTeacherAiKey(db, body.provider, apiKey);
+    const saved =
+      body.provider === "cloudflare"
+        ? await saveTeacherCloudflareConfig(
+            db,
+            typeof body.accountId === "string" ? body.accountId : "",
+            typeof body.apiToken === "string"
+              ? body.apiToken
+              : typeof body.apiKey === "string"
+                ? body.apiKey
+                : "",
+            Boolean(body.clear)
+          )
+        : await saveTeacherAiKey(
+            db,
+            body.provider,
+            typeof body.apiKey === "string" ? body.apiKey : ""
+          );
     if (!saved.ok) {
       return NextResponse.json({ error: saved.error }, { status: 400 });
     }

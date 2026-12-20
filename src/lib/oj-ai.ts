@@ -1,10 +1,11 @@
 import type { DbClient } from "./db";
 import type { OjCaseResult, OjLanguage, OjSampleCase, OjVerdict } from "./types";
 
-export type OjAiProviderKey = "gemini" | "groq" | "openrouter";
+export type OjAiSimpleProviderKey = "gemini" | "groq" | "openrouter";
+export type OjAiProviderKey = OjAiSimpleProviderKey | "cloudflare";
 
 export interface OjAiProviderMeta {
-  key: OjAiProviderKey;
+  key: OjAiSimpleProviderKey;
   label: string;
   envVar: string;
   metaKey: string;
@@ -40,7 +41,7 @@ export const OJ_AI_PROVIDERS: OjAiProviderMeta[] = [
 ];
 
 export interface OjAiProviderStatus {
-  key: OjAiProviderKey;
+  key: OjAiSimpleProviderKey;
   label: string;
   configured: boolean;
   source: "env" | "db" | "none";
@@ -49,10 +50,20 @@ export interface OjAiProviderStatus {
   signupUrl: string;
 }
 
+export interface OjAiCloudflareStatus {
+  configured: boolean;
+  source: "env" | "db" | "none";
+  accountIdHint: string;
+  tokenHint: string;
+  signupUrl: string;
+  freeTierNote: string;
+}
+
 export interface OjAiConfigSummary {
   ready: boolean;
   activeProvider: string | null;
   providers: OjAiProviderStatus[];
+  cloudflare: OjAiCloudflareStatus;
   gateway: {
     configured: boolean;
     source: "env" | "oidc" | "none";
@@ -98,7 +109,13 @@ export interface OjDiagnosisContext {
   }>;
 }
 
-const AI_META_KEYS = OJ_AI_PROVIDERS.map((p) => p.metaKey);
+const CF_ACCOUNT_META_KEY = "ai_key_cf_account_id";
+const CF_TOKEN_META_KEY = "ai_key_cf_token";
+const AI_META_KEYS = [
+  ...OJ_AI_PROVIDERS.map((p) => p.metaKey),
+  CF_ACCOUNT_META_KEY,
+  CF_TOKEN_META_KEY,
+];
 
 function maskKey(raw: string): string {
   const trimmed = raw.trim();
@@ -188,26 +205,93 @@ export async function getTeacherAiConfigStatus(
     };
   });
 
+  const cfEnvAcc = process.env.CLOUDFLARE_ACCOUNT_ID?.trim() ?? "";
+  const cfEnvTok = process.env.CLOUDFLARE_API_TOKEN?.trim() ?? "";
+  const cfDbAcc = dbKeys.get(CF_ACCOUNT_META_KEY) ?? "";
+  const cfDbTok = dbKeys.get(CF_TOKEN_META_KEY) ?? "";
+  const cfAcc = cfEnvAcc || cfDbAcc;
+  const cfTok = cfEnvTok || cfDbTok;
+  const cfConfigured = Boolean(cfAcc && cfTok);
+  const cfSource: "env" | "db" | "none" = cfConfigured
+    ? cfEnvAcc && cfEnvTok
+      ? "env"
+      : "db"
+    : "none";
+
+  const cloudflare: OjAiCloudflareStatus = {
+    configured: cfConfigured,
+    source: cfSource,
+    accountIdHint: cfAcc ? maskKey(cfAcc) : "",
+    tokenHint: cfTok ? maskKey(cfTok) : "",
+    signupUrl: "https://dash.cloudflare.com/?to=/:account/ai/workers-ai",
+    freeTierNote:
+      "每天 10,000 Neurons 免費（免綁卡），使用 qwen2.5-coder-32b-instruct 與 llama-3.3-70b-instruct。",
+  };
+
   const gw = resolveGatewayToken(oidcHeader);
   const firstConfigured = providers.find((p) => p.configured);
   const activeProvider = firstConfigured
     ? firstConfigured.label
-    : gw.source !== "none"
-      ? gw.source === "oidc"
-        ? "Vercel AI Gateway（自動 OIDC）"
-        : "Vercel AI Gateway"
-      : null;
+    : cfConfigured
+      ? "Cloudflare Workers AI"
+      : gw.source !== "none"
+        ? gw.source === "oidc"
+          ? "Vercel AI Gateway（自動 OIDC）"
+          : "Vercel AI Gateway"
+        : null;
 
   return {
     ready: Boolean(activeProvider),
     activeProvider,
     providers,
+    cloudflare,
     gateway: {
       configured: gw.source !== "none",
       source: gw.source,
       hint: gw.source === "oidc" ? "OIDC 已啟用" : maskKey(gw.token),
     },
   };
+}
+
+export async function saveTeacherCloudflareConfig(
+  db: DbClient,
+  accountId: string,
+  apiToken: string,
+  clear = false
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  if (clear) {
+    await db.execBatch([
+      { sql: "DELETE FROM oj_runner_meta WHERE meta_key = ?", args: [CF_ACCOUNT_META_KEY] },
+      { sql: "DELETE FROM oj_runner_meta WHERE meta_key = ?", args: [CF_TOKEN_META_KEY] },
+    ]);
+    return { ok: true };
+  }
+
+  const acc = accountId.trim();
+  const tok = apiToken.trim();
+  if (!acc || !tok) {
+    return { ok: false, error: "請同時填入 Cloudflare Account ID 與 API Token。" };
+  }
+  if (acc.length < 16 || acc.length > 64 || /\s/.test(acc)) {
+    return { ok: false, error: "Cloudflare Account ID 格式不正確（通常為 32 碼英數字）。" };
+  }
+  if (tok.length < 16 || tok.length > 256 || /\s/.test(tok)) {
+    return { ok: false, error: "Cloudflare API Token 格式不正確（長度須為 16–256 字元，且不可含空白）。" };
+  }
+
+  await db.execBatch([
+    { sql: "DELETE FROM oj_runner_meta WHERE meta_key = ?", args: [CF_ACCOUNT_META_KEY] },
+    {
+      sql: "INSERT INTO oj_runner_meta (meta_key, meta_value, updated_at) VALUES (?, ?, datetime('now'))",
+      args: [CF_ACCOUNT_META_KEY, acc],
+    },
+    { sql: "DELETE FROM oj_runner_meta WHERE meta_key = ?", args: [CF_TOKEN_META_KEY] },
+    {
+      sql: "INSERT INTO oj_runner_meta (meta_key, meta_value, updated_at) VALUES (?, ?, datetime('now'))",
+      args: [CF_TOKEN_META_KEY, tok],
+    },
+  ]);
+  return { ok: true };
 }
 
 export async function saveTeacherAiKey(
@@ -458,6 +542,10 @@ export async function runOjAiDiagnosis(
   const groqKey = process.env.GROQ_API_KEY?.trim() || dbKeys.get("ai_key_groq") || "";
   const openRouterKey =
     process.env.OPENROUTER_API_KEY?.trim() || dbKeys.get("ai_key_openrouter") || "";
+  const cfAccountId =
+    process.env.CLOUDFLARE_ACCOUNT_ID?.trim() || dbKeys.get(CF_ACCOUNT_META_KEY) || "";
+  const cfApiToken =
+    process.env.CLOUDFLARE_API_TOKEN?.trim() || dbKeys.get(CF_TOKEN_META_KEY) || "";
   const gw = resolveGatewayToken(oidcHeader);
 
   const attempts: string[] = [];
@@ -496,6 +584,30 @@ export async function runOjAiDiagnosis(
     });
     if (res.ok) return res;
     attempts.push(res.message);
+  }
+
+  if (cfAccountId && cfApiToken) {
+    const cfUrl = `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(
+      cfAccountId
+    )}/ai/v1/chat/completions`;
+    for (const model of [
+      "@cf/qwen/qwen2.5-coder-32b-instruct",
+      "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+    ]) {
+      const res = await callOpenAiCompat({
+        url: cfUrl,
+        token: cfApiToken,
+        providerLabel: "Cloudflare Workers AI",
+        model,
+        system,
+        user,
+      });
+      if (res.ok) return res;
+      attempts.push(res.message);
+      if (res.status !== 400 && res.status !== 404 && res.status !== 429 && res.status !== 503) {
+        break;
+      }
+    }
   }
 
   if (gw.token) {

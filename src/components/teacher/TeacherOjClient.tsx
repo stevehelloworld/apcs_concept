@@ -169,11 +169,13 @@ export function TeacherOjClient({
   const [aiConfigOpen, setAiConfigOpen] = useState(false);
   const [aiConfig, setAiConfig] = useState<OjAiConfigSummary | null>(null);
   const [aiConfigLoading, setAiConfigLoading] = useState(false);
-  const [aiKeyInputs, setAiKeyInputs] = useState<Record<OjAiProviderKey, string>>({
+  const [aiKeyInputs, setAiKeyInputs] = useState<Record<"gemini" | "groq" | "openrouter", string>>({
     gemini: "",
     groq: "",
     openrouter: "",
   });
+  const [cfAccountInput, setCfAccountInput] = useState("");
+  const [cfTokenInput, setCfTokenInput] = useState("");
   const [aiConfigMsg, setAiConfigMsg] = useState<string | null>(null);
   const [aiConfigErr, setAiConfigErr] = useState<string | null>(null);
   const [aiSavingProvider, setAiSavingProvider] = useState<OjAiProviderKey | null>(null);
@@ -200,7 +202,7 @@ export function TeacherOjClient({
     void loadAiConfig();
   }
 
-  async function handleSaveAiKey(provider: OjAiProviderKey, clear = false) {
+  async function handleSaveAiKey(provider: "gemini" | "groq" | "openrouter", clear = false) {
     setAiSavingProvider(provider);
     setAiConfigMsg(null);
     setAiConfigErr(null);
@@ -218,6 +220,38 @@ export function TeacherOjClient({
       setAiConfig(data as OjAiConfigSummary);
       setAiKeyInputs((prev) => ({ ...prev, [provider]: "" }));
       setAiConfigMsg(clear ? "已清除金鑰。" : "已儲存免費 AI 金鑰！現在可以直接在提交視窗使用「AI 分析錯誤」。");
+    } catch (err) {
+      setAiConfigErr(err instanceof Error ? err.message : "儲存失敗");
+    } finally {
+      setAiSavingProvider(null);
+    }
+  }
+
+  async function handleSaveCloudflare(clear = false) {
+    setAiSavingProvider("cloudflare");
+    setAiConfigMsg(null);
+    setAiConfigErr(null);
+    try {
+      const res = await fetch("/api/teacher/oj/ai-config", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          provider: "cloudflare",
+          accountId: clear ? "" : cfAccountInput,
+          apiToken: clear ? "" : cfTokenInput,
+          clear,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "儲存失敗");
+      setAiConfig(data as OjAiConfigSummary);
+      setCfAccountInput("");
+      setCfTokenInput("");
+      setAiConfigMsg(
+        clear
+          ? "已清除 Cloudflare Workers AI 設定。"
+          : "已儲存 Cloudflare Workers AI 設定！現在可以直接在提交視窗使用「AI 分析錯誤」。"
+      );
     } catch (err) {
       setAiConfigErr(err instanceof Error ? err.message : "儲存失敗");
     } finally {
@@ -1679,6 +1713,84 @@ export function TeacherOjClient({
               )}
 
               <div className="space-y-3">
+                {/* Cloudflare Workers AI */}
+                {aiConfig?.cloudflare && (
+                  <div className="rail-well border-[#FFC20E]/40 p-3 space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <KeyRound className="h-3.5 w-3.5 text-[#FFD452]" />
+                        <span className="font-extrabold text-white">
+                          Cloudflare Workers AI
+                        </span>
+                        {aiConfig.cloudflare.configured ? (
+                          <span className="rounded border border-[#22B14C]/50 bg-[#22B14C]/15 px-1.5 py-0.5 font-code text-[10px] font-bold text-[#4ADE80]">
+                            已設定 ({aiConfig.cloudflare.source === "env" ? "環境變數" : "後台"} · ID {aiConfig.cloudflare.accountIdHint})
+                          </span>
+                        ) : (
+                          <span className="rounded border border-white/20 px-1.5 py-0.5 text-[10px] text-[#7E91B8]">
+                            未設定
+                          </span>
+                        )}
+                      </div>
+                      <a
+                        href={aiConfig.cloudflare.signupUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 font-bold text-[#7AA4FF] hover:underline"
+                      >
+                        開啟 Workers AI
+                        <ExternalLink className="h-3 w-3" />
+                      </a>
+                    </div>
+                    <p className="text-[11px] text-[#B8C5E0]">
+                      {aiConfig.cloudflare.freeTierNote}
+                    </p>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      <input
+                        type="text"
+                        value={cfAccountInput}
+                        onChange={(e) => setCfAccountInput(e.target.value)}
+                        placeholder="Account ID（32 碼英數字）"
+                        autoComplete="off"
+                        spellCheck={false}
+                        className="rail-input px-2.5 py-1.5 font-code text-xs"
+                      />
+                      <input
+                        type="password"
+                        value={cfTokenInput}
+                        onChange={(e) => setCfTokenInput(e.target.value)}
+                        placeholder="API Token（權限選 Workers AI）"
+                        autoComplete="off"
+                        className="rail-input px-2.5 py-1.5 font-code text-xs"
+                      />
+                    </div>
+                    <div className="flex flex-wrap items-center justify-end gap-2">
+                      {aiConfig.cloudflare.source === "db" && (
+                        <button
+                          type="button"
+                          onClick={() => void handleSaveCloudflare(true)}
+                          disabled={aiSavingProvider === "cloudflare"}
+                          className="rail-btn px-2.5 py-1.5 font-bold text-[#FF7A85] disabled:opacity-50"
+                        >
+                          清除
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => void handleSaveCloudflare(false)}
+                        disabled={
+                          aiSavingProvider === "cloudflare" ||
+                          !cfAccountInput.trim() ||
+                          !cfTokenInput.trim()
+                        }
+                        className="rail-btn-green px-3 py-1.5 font-bold disabled:opacity-50"
+                      >
+                        {aiSavingProvider === "cloudflare" ? "儲存中…" : "儲存"}
+                      </button>
+                    </div>
+                  </div>
+                )}
+
                 {(aiConfig?.providers ?? []).map((p) => (
                   <div key={p.key} className="rail-well p-3 space-y-2">
                     <div className="flex flex-wrap items-center justify-between gap-2">
