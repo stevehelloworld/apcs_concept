@@ -206,7 +206,7 @@ export async function PATCH(
               tc.is_sample ? 1 : 0,
               String(tc.stdin_text ?? ""),
               String(tc.expected_output ?? ""),
-              Number(tc.sort_order ?? idx + 1) || idx + 1,
+              idx + 1,
             ],
           })),
         ]);

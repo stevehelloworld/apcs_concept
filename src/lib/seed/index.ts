@@ -64,6 +64,37 @@ async function ensureUniqueBuiltinOfficialRefIndex(db: DbClient): Promise<void> 
   }
 }
 
+async function ensureUniqueOjTestCasesIndex(db: DbClient): Promise<void> {
+  const dupRow = await db.queryOne<{ cnt: number }>(
+    `SELECT COUNT(*) AS cnt FROM (
+       SELECT 1
+       FROM oj_test_cases
+       GROUP BY problem_id, sort_order
+       HAVING COUNT(*) > 1
+     ) dup_cases`
+  );
+
+  if (Number(dupRow?.cnt ?? 0) > 0) {
+    await db.run(
+      `DELETE FROM oj_test_cases
+       WHERE id NOT IN (
+         SELECT MIN(id)
+         FROM oj_test_cases
+         GROUP BY problem_id, sort_order
+       )`
+    );
+  }
+
+  try {
+    await db.run(
+      `CREATE UNIQUE INDEX IF NOT EXISTS idx_oj_test_cases_problem_sort
+       ON oj_test_cases(problem_id, sort_order)`
+    );
+  } catch {
+    // Ignore benign concurrent DDL race when two cold serverless workers create the index simultaneously.
+  }
+}
+
 export async function syncSupplementalSeedQuestions(db: DbClient): Promise<void> {
   await ensureUniqueBuiltinOfficialRefIndex(db);
 
@@ -195,6 +226,8 @@ export async function syncSeedOjProblems(db: DbClient): Promise<void> {
     await db.execBatch(insertStmts.slice(i, i + 30));
   }
 
+  await ensureUniqueOjTestCasesIndex(db);
+
   const allBuiltinRows = await db.queryAll<{ id: number; code: string }>(
     "SELECT id, code FROM oj_problems WHERE created_by IS NULL"
   );
@@ -202,17 +235,19 @@ export async function syncSeedOjProblems(db: DbClient): Promise<void> {
   const caseCountRows = await db.queryAll<{ problem_id: number; cnt: number }>(
     "SELECT problem_id, COUNT(*) AS cnt FROM oj_test_cases GROUP BY problem_id"
   );
-  const hasCasesSet = new Set(
-    caseCountRows.filter((r) => Number(r.cnt) > 0).map((r) => Number(r.problem_id))
+  const caseCountByProblem = new Map(
+    caseCountRows.map((r) => [Number(r.problem_id), Number(r.cnt)])
   );
 
   const caseStmts: Array<{ sql: string; args: Array<string | number | null> }> = [];
   for (const problem of SEED_OJ_PROBLEMS) {
     const problemId = codeToId.get(problem.code);
-    if (!problemId || hasCasesSet.has(problemId)) continue;
+    if (!problemId || (caseCountByProblem.get(problemId) ?? 0) >= problem.test_cases.length) {
+      continue;
+    }
     for (const tc of problem.test_cases) {
       caseStmts.push({
-        sql: `INSERT INTO oj_test_cases (
+        sql: `INSERT OR IGNORE INTO oj_test_cases (
           problem_id, subtask_group, subtask_name, subtask_points,
           is_sample, stdin_text, expected_output, sort_order
         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
