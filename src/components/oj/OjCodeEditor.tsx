@@ -160,7 +160,12 @@ export function OjCodeEditor({
           autoComplete="off"
           autoCorrect="off"
           aria-label="程式碼編輯區"
-          className="flex-1 w-full min-w-0 resize-none overflow-auto bg-[#070C22]/75 px-3 py-3 font-code text-white outline-none whitespace-pre"
+          placeholder={
+            language === "python"
+              ? "在此從零撰寫 Python 3 程式碼..."
+              : "在此從零撰寫 C++ 17 程式碼..."
+          }
+          className="flex-1 w-full min-w-0 resize-none overflow-auto bg-[#070C22]/75 px-3 py-3 font-code text-white placeholder-[#7E91B8]/60 outline-none whitespace-pre"
           style={{
             fontSize: `${fontSize}px`,
             lineHeight: `${lineHeightPx}px`,

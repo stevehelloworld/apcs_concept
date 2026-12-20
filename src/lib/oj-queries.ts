@@ -154,7 +154,7 @@ export async function listVisibleOjProblems(
   }
 
   const rows = await db.queryAll<Record<string, unknown>>(
-    `SELECT p.id, p.slug, p.code, p.title, p.difficulty, p.tags_json,
+    `SELECT p.id, p.slug, p.code, p.title, p.difficulty, p.exam_ym, p.tags_json,
             p.time_limit_ms, p.memory_limit_mb, p.created_by, p.class_id,
             p.is_published, p.sort_order, c.name AS class_name,
             (SELECT COUNT(*) FROM oj_test_cases tc WHERE tc.problem_id = p.id) AS test_case_count,
@@ -212,6 +212,7 @@ export async function listVisibleOjProblems(
       code: String(r.code),
       title: String(r.title),
       difficulty: r.difficulty as Difficulty,
+      exam_ym: String(r.exam_ym ?? ""),
       tags: parseJsonSafe<string[]>(r.tags_json, []),
       time_limit_ms: Number(r.time_limit_ms ?? 1000),
       memory_limit_mb: Number(r.memory_limit_mb ?? 256),
@@ -304,6 +305,7 @@ export async function getOjProblemDetailBySlug(
     id: accessRow.id,
     slug: String(r.slug),
     code: String(r.code),
+    exam_ym: String(r.exam_ym ?? ""),
     title: String(r.title),
     difficulty: r.difficulty as Difficulty,
     tags: parseJsonSafe<string[]>(r.tags_json, []),
@@ -621,6 +623,7 @@ export async function listTeacherOjProblems(
       code: String(r.code),
       title: String(r.title),
       difficulty: r.difficulty as Difficulty,
+      exam_ym: String(r.exam_ym ?? ""),
       tags: parseJsonSafe<string[]>(r.tags_json, []),
       time_limit_ms: Number(r.time_limit_ms ?? 1000),
       memory_limit_mb: Number(r.memory_limit_mb ?? 256),

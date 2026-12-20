@@ -19,7 +19,7 @@ import type {
   OjScoreboardPayload,
   OjSubmissionSummary,
 } from "@/lib/types";
-import { DIFFICULTY_LABELS, OJ_LANGUAGE_LABELS } from "@/lib/types";
+import { OJ_LANGUAGE_LABELS, OJ_LEVEL_LABELS } from "@/lib/types";
 import { OjVerdictBadge } from "./OjVerdictBadge";
 import { OjSubmissionModal } from "./OjSubmissionModal";
 
@@ -50,6 +50,7 @@ export function OjHubClient({
   const [search, setSearch] = useState("");
   const [diffFilter, setDiffFilter] = useState<"all" | Difficulty>("all");
   const [statusFilter, setStatusFilter] = useState<"all" | "AC" | "PA" | "TODO">("all");
+  const [sortBy, setSortBy] = useState<"ym-desc" | "ym-asc" | "code">("ym-desc");
   const [scoreboard, setScoreboard] = useState<OjScoreboardPayload>(initialScoreboard);
   const [loadingBoard, setLoadingBoard] = useState(false);
   const [selectedSubId, setSelectedSubId] = useState<number | null>(null);
@@ -61,20 +62,45 @@ export function OjHubClient({
   );
   const maxPossibleScore = initialProblems.length * 100;
 
+  const levelCounts = useMemo(() => {
+    let basic = 0;
+    let medium = 0;
+    let advanced = 0;
+    for (const p of initialProblems) {
+      if (p.difficulty === "basic") basic += 1;
+      else if (p.difficulty === "medium") medium += 1;
+      else advanced += 1;
+    }
+    return { basic, medium, advanced };
+  }, [initialProblems]);
+
   const filteredProblems = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return initialProblems.filter((p) => {
+    const list = initialProblems.filter((p) => {
       if (diffFilter !== "all" && p.difficulty !== diffFilter) return false;
       if (statusFilter === "AC" && p.user_status !== "AC") return false;
       if (statusFilter === "PA" && p.user_status !== "PA") return false;
       if (statusFilter === "TODO" && p.user_status === "AC") return false;
       if (q) {
-        const hay = `${p.code} ${p.title} ${p.tags.join(" ")}`.toLowerCase();
+        const hay = `${p.code} ${p.exam_ym} ${p.title} ${p.tags.join(" ")} ${OJ_LEVEL_LABELS[p.difficulty]}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
     });
-  }, [initialProblems, search, diffFilter, statusFilter]);
+
+    const isYm = (v: string) => /^\d{4}-\d{2}$/.test(v);
+    return [...list].sort((a, b) => {
+      if (sortBy === "code") return a.code.localeCompare(b.code);
+      const aYm = isYm(a.exam_ym) ? a.exam_ym : "";
+      const bYm = isYm(b.exam_ym) ? b.exam_ym : "";
+      if (aYm && bYm && aYm !== bYm) {
+        return sortBy === "ym-desc" ? bYm.localeCompare(aYm) : aYm.localeCompare(bYm);
+      }
+      if (aYm && !bYm) return -1;
+      if (!aYm && bYm) return 1;
+      return a.code.localeCompare(b.code);
+    });
+  }, [initialProblems, search, diffFilter, statusFilter, sortBy]);
 
   async function handleSelectClass(classId: number) {
     setLoadingBoard(true);
@@ -200,7 +226,7 @@ export function OjHubClient({
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="搜尋題號、標題或標籤…"
+                placeholder="搜尋年月 (如 2026-06)、題號、標題或標籤…"
                 className="w-full rounded border border-white/25 bg-[#070C22]/85 py-1.5 pl-8 pr-3 text-xs text-white placeholder-[#7E91B8] outline-none focus:border-[#1E5BFF]"
               />
             </div>
@@ -208,13 +234,28 @@ export function OjHubClient({
             <select
               value={diffFilter}
               onChange={(e) => setDiffFilter(e.target.value as "all" | Difficulty)}
-              aria-label="難度篩選"
+              aria-label="APCS 等級篩選"
               className="rounded border border-white/25 bg-[#070C22]/85 px-2.5 py-1.5 text-xs font-bold text-white outline-none focus:border-[#1E5BFF]"
             >
-              <option value="all">全部難度</option>
-              <option value="basic">基礎</option>
-              <option value="medium">中等</option>
-              <option value="advanced">進階</option>
+              <option value="all">全部等級 ({initialProblems.length})</option>
+              <option value="basic">初級 ({levelCounts.basic})</option>
+              <option value="medium">中級 ({levelCounts.medium})</option>
+              {levelCounts.advanced > 0 && (
+                <option value="advanced">進階 ({levelCounts.advanced})</option>
+              )}
+            </select>
+
+            <select
+              value={sortBy}
+              onChange={(e) =>
+                setSortBy(e.target.value as "ym-desc" | "ym-asc" | "code")
+              }
+              aria-label="排序方式"
+              className="rounded border border-white/25 bg-[#070C22]/85 px-2.5 py-1.5 text-xs font-bold text-white outline-none focus:border-[#1E5BFF]"
+            >
+              <option value="ym-desc">依年月（新 → 舊）</option>
+              <option value="ym-asc">依年月（舊 → 新）</option>
+              <option value="code">依題號（P001 →）</option>
             </select>
 
             <select
@@ -233,13 +274,14 @@ export function OjHubClient({
           </div>
 
           <div className="rail-frame overflow-x-auto">
-            <table className="w-full min-w-[680px] text-left text-xs">
+            <table className="w-full min-w-[740px] text-left text-xs">
               <thead>
                 <tr className="border-b border-white/20 bg-[#070C22]/75 text-[#B8C5E0]">
                   <th className="px-4 py-2.5 font-bold w-24">狀態</th>
+                  <th className="px-3 py-2.5 font-bold w-24">場次年月</th>
                   <th className="px-3 py-2.5 font-bold w-20">題號</th>
                   <th className="px-3 py-2.5 font-bold">題目標題與標籤</th>
-                  <th className="px-3 py-2.5 font-bold w-20">難度</th>
+                  <th className="px-3 py-2.5 font-bold w-20">等級</th>
                   <th className="px-3 py-2.5 font-bold w-28">限制</th>
                   <th className="px-3 py-2.5 font-bold w-24 text-right">通過率</th>
                   <th className="px-4 py-2.5 font-bold w-28 text-right">最高分</th>
@@ -272,6 +314,15 @@ export function OjHubClient({
                           <span className="font-code text-[11px] text-[#7E91B8]">
                             未作答
                           </span>
+                        )}
+                      </td>
+                      <td className="px-3 py-3 font-code whitespace-nowrap">
+                        {p.exam_ym ? (
+                          <span className="rounded border border-[#14B8C4]/45 bg-[#14B8C4]/12 px-1.5 py-0.5 text-[11px] font-bold text-[#5EEAD4] tabular-nums">
+                            {p.exam_ym}
+                          </span>
+                        ) : (
+                          <span className="text-[#7E91B8]">—</span>
                         )}
                       </td>
                       <td className="px-3 py-3 font-code font-bold text-[#7AA4FF]">
@@ -309,7 +360,7 @@ export function OjHubClient({
                         <span
                           className={`inline-block rounded border px-1.5 py-0.5 text-[11px] font-bold ${DIFF_TONE[p.difficulty]}`}
                         >
-                          {DIFFICULTY_LABELS[p.difficulty]}
+                          {OJ_LEVEL_LABELS[p.difficulty]}
                         </span>
                       </td>
                       <td className="px-3 py-3 font-code text-[11px] text-[#B8C5E0] tabular-nums">
@@ -344,7 +395,7 @@ export function OjHubClient({
                 })}
                 {filteredProblems.length === 0 && (
                   <tr>
-                    <td colSpan={7} className="px-4 py-10 text-center text-[#7E91B8]">
+                    <td colSpan={8} className="px-4 py-10 text-center text-[#7E91B8]">
                       找不到符合條件的實作題目。
                     </td>
                   </tr>

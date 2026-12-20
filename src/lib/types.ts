@@ -487,6 +487,12 @@ export const OJ_LANGUAGE_LABELS: Record<OjLanguage, string> = {
   cpp: "C++ 17",
 };
 
+export const OJ_LEVEL_LABELS: Record<Difficulty, string> = {
+  basic: "初級",
+  medium: "中級",
+  advanced: "進階",
+};
+
 export const OJ_VERDICT_LABELS: Record<OjVerdict, string> = {
   AC: "通過 AC",
   PA: "部分通過 PA",
@@ -554,6 +560,7 @@ export interface OjProblemListItem {
   code: string;
   title: string;
   difficulty: Difficulty;
+  exam_ym: string;
   tags: string[];
   time_limit_ms: number;
   memory_limit_mb: number;
@@ -576,6 +583,7 @@ export interface OjProblemDetail {
   code: string;
   title: string;
   difficulty: Difficulty;
+  exam_ym: string;
   tags: string[];
   time_limit_ms: number;
   memory_limit_mb: number;
@@ -603,6 +611,7 @@ export interface OjProblemAdminRecord {
   code: string;
   title: string;
   difficulty: Difficulty;
+  exam_ym: string;
   tags: string[];
   time_limit_ms: number;
   memory_limit_mb: number;

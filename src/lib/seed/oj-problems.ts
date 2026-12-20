@@ -1,4 +1,9 @@
 import type { Difficulty, OjSampleCase } from "../types";
+import { SEED_OJ_BEGINNER_PROBLEMS } from "./oj-problems-beginner";
+import { SEED_OJ_BEGINNER_PROBLEMS_B } from "./oj-problems-beginner-b";
+import { SEED_OJ_INTERMEDIATE_PROBLEMS } from "./oj-problems-intermediate";
+import { SEED_OJ_INTERMEDIATE_PROBLEMS_B } from "./oj-problems-intermediate-b";
+import { SEED_OJ_INTERMEDIATE_PROBLEMS_C } from "./oj-problems-intermediate-c";
 
 export interface SeedOjTestCaseInput {
   subtask_group: number;
@@ -13,6 +18,7 @@ export interface SeedOjTestCaseInput {
 export interface SeedOjProblemInput {
   slug: string;
   code: string;
+  exam_ym: string;
   title: string;
   difficulty: Difficulty;
   tags: string[];
@@ -75,12 +81,13 @@ const p003HiddenBigSum = (() => {
   };
 })();
 
-export const SEED_OJ_PROBLEMS: SeedOjProblemInput[] = [
+export const BASE_OJ_PROBLEMS: SeedOjProblemInput[] = [
   {
     slug: "p001-score-indicators",
     code: "P001",
-    title: "成績指標（APCS 實作第 1 題風格）",
-    difficulty: "basic",
+    exam_ym: "2016-03",
+    title: "成績指標",
+    difficulty: "medium",
     tags: ["排序", "條件判斷", "陣列"],
     time_limit_ms: 1000,
     memory_limit_mb: 256,
@@ -110,45 +117,8 @@ export const SEED_OJ_PROBLEMS: SeedOjProblemInput[] = [
         explanation: "沒有任何及格成績，因此第三行輸出 worst case。",
       },
     ],
-    starter_python: `import sys
-
-def main():
-    data = sys.stdin.read().split()
-    if not data:
-        return
-    n = int(data[0])
-    scores = sorted(map(int, data[1:1 + n]))
-
-    # TODO: 輸出排序後成績、最高不及格分數、最低及格分數
-    print(" ".join(map(str, scores)))
-
-if __name__ == "__main__":
-    main()
-`,
-    starter_cpp: `#include <algorithm>
-#include <iostream>
-#include <vector>
-using namespace std;
-
-int main() {
-    ios::sync_with_stdio(false);
-    cin.tie(nullptr);
-
-    int n;
-    if (!(cin >> n)) return 0;
-    vector<int> scores(n);
-    for (int i = 0; i < n; i++) cin >> scores[i];
-    sort(scores.begin(), scores.end());
-
-    // TODO: 輸出排序後成績、最高不及格分數、最低及格分數
-    for (int i = 0; i < n; i++) {
-        if (i > 0) cout << ' ';
-        cout << scores[i];
-    }
-    cout << '\\n';
-    return 0;
-}
-`,
+    starter_python: "",
+    starter_cpp: "",
     editorial_md:
       "### 解題思路\n" +
       "1. 將 `n` 個成績讀入陣列並由小到大排序。\n" +
@@ -216,7 +186,8 @@ int main() {
   {
     slug: "p002-triangle-type",
     code: "P002",
-    title: "三角形辨別（APCS 實作第 1 題風格）",
+    exam_ym: "2016-10",
+    title: "三角形辨別",
     difficulty: "basic",
     tags: ["排序", "條件判斷", "幾何"],
     time_limit_ms: 1000,
@@ -244,31 +215,8 @@ int main() {
         explanation: "排序後為 99, 100, 101，且 99^2 + 100^2 > 101^2，為銳角三角形。",
       },
     ],
-    starter_python: `import sys
-
-def main():
-    a, b, c = sorted(map(int, sys.stdin.read().split()))
-    print(a, b, c)
-    # TODO: 輸出 No / Obtuse / Right / Acute
-
-if __name__ == "__main__":
-    main()
-`,
-    starter_cpp: `#include <algorithm>
-#include <iostream>
-using namespace std;
-
-int main() {
-    long long s[3];
-    if (!(cin >> s[0] >> s[1] >> s[2])) return 0;
-    sort(s, s + 3);
-    long long a = s[0], b = s[1], c = s[2];
-    cout << a << ' ' << b << ' ' << c << '\\n';
-
-    // TODO: 輸出 No / Obtuse / Right / Acute
-    return 0;
-}
-`,
+    starter_python: "",
+    starter_cpp: "",
     editorial_md:
       "### 解題思路\n" +
       "先將三邊長排序令 `a <= b <= c`，只需檢查一次 `a + b <= c` 即可排除無法構成三角形的情況（含退化成直線）。\n" +
@@ -335,6 +283,7 @@ int main() {
   {
     slug: "p003-max-subarray",
     code: "P003",
+    exam_ym: "經典練習",
     title: "最大區間總和（前綴和 / Kadane）",
     difficulty: "medium",
     tags: ["動態規劃", "前綴和", "時間複雜度"],
@@ -363,40 +312,8 @@ int main() {
         explanation: "至少須選 1 個元素，因此答案為最大的單一負數 -2。",
       },
     ],
-    starter_python: `import sys
-
-def main():
-    data = list(map(int, sys.stdin.read().split()))
-    if not data:
-        return
-    n = data[0]
-    arr = data[1:1 + n]
-
-    # TODO: 使用 O(N) Kadane 演算法求最大連續區間總和
-    print(arr[0])
-
-if __name__ == "__main__":
-    main()
-`,
-    starter_cpp: `#include <algorithm>
-#include <iostream>
-#include <vector>
-using namespace std;
-
-int main() {
-    ios::sync_with_stdio(false);
-    cin.tie(nullptr);
-
-    int n;
-    if (!(cin >> n)) return 0;
-    vector<long long> a(n);
-    for (int i = 0; i < n; i++) cin >> a[i];
-
-    // TODO: 使用 O(N) Kadane 演算法求最大連續區間總和（注意 long long）
-    cout << a[0] << '\\n';
-    return 0;
-}
-`,
+    starter_python: "",
+    starter_cpp: "",
     editorial_md:
       "### 解題思路（Kadane 演算法）\n" +
       "定義 `cur` 為「以目前位置 `i` 結尾」的最大連續區間總和：\n" +
@@ -464,4 +381,13 @@ int main() {
       },
     ],
   },
+];
+
+export const SEED_OJ_PROBLEMS: SeedOjProblemInput[] = [
+  ...BASE_OJ_PROBLEMS,
+  ...SEED_OJ_BEGINNER_PROBLEMS,
+  ...SEED_OJ_INTERMEDIATE_PROBLEMS,
+  ...SEED_OJ_BEGINNER_PROBLEMS_B,
+  ...SEED_OJ_INTERMEDIATE_PROBLEMS_B,
+  ...SEED_OJ_INTERMEDIATE_PROBLEMS_C,
 ];

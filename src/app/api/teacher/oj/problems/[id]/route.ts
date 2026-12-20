@@ -72,6 +72,7 @@ export async function PATCH(
     const body = (await req.json().catch(() => ({}))) as {
       title?: string;
       difficulty?: string;
+      exam_ym?: string;
       tags?: string[];
       time_limit_ms?: number;
       memory_limit_mb?: number;
@@ -143,7 +144,7 @@ export async function PATCH(
 
       await db.run(
         `UPDATE oj_problems
-         SET title = ?, difficulty = ?, tags_json = ?, time_limit_ms = ?, memory_limit_mb = ?,
+         SET title = ?, difficulty = ?, exam_ym = ?, tags_json = ?, time_limit_ms = ?, memory_limit_mb = ?,
              statement_md = ?, input_format = ?, output_format = ?, constraints_text = ?,
              samples_json = ?, starter_python = ?, starter_cpp = ?, editorial_md = ?,
              class_id = ?, is_published = ?, sort_order = ?, updated_at = datetime('now')
@@ -151,6 +152,9 @@ export async function PATCH(
         [
           body.title !== undefined ? String(body.title).trim() : String(existing.title),
           difficulty,
+          body.exam_ym !== undefined
+            ? String(body.exam_ym).trim().slice(0, 20)
+            : String(existing.exam_ym ?? ""),
           body.tags !== undefined
             ? JSON.stringify(body.tags.map((t) => String(t).trim()).filter(Boolean).slice(0, 8))
             : String(existing.tags_json ?? "[]"),

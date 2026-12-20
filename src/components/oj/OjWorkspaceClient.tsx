@@ -28,7 +28,7 @@ import type {
   OjSubmissionSummary,
   OjSubmitResponse,
 } from "@/lib/types";
-import { DIFFICULTY_LABELS, OJ_LANGUAGE_LABELS } from "@/lib/types";
+import { OJ_LANGUAGE_LABELS, OJ_LEVEL_LABELS } from "@/lib/types";
 import { OjCodeEditor } from "./OjCodeEditor";
 import { OjVerdictBadge } from "./OjVerdictBadge";
 import { OjSubmissionModal } from "./OjSubmissionModal";
@@ -132,7 +132,7 @@ export function OjWorkspaceClient({
   const [problem, setProblem] = useState<OjProblemDetail>(initialProblem);
   const [submissions, setSubmissions] = useState<OjSubmissionSummary[]>(initialSubmissions);
   const [language, setLanguage] = useState<OjLanguage>("python");
-  const [code, setCode] = useState<string>(initialProblem.starter_python || "");
+  const [code, setCode] = useState<string>("");
   const [customInput, setCustomInput] = useState<string>(
     initialProblem.samples[0]?.input ?? ""
   );
@@ -146,7 +146,7 @@ export function OjWorkspaceClient({
   const [copiedIdx, setCopiedIdx] = useState<number | null>(null);
   const [selectedSubId, setSelectedSubId] = useState<number | null>(null);
 
-  const draftKey = (lang: OjLanguage) => `apcs_oj_draft_v1:${problem.slug}:${lang}`;
+  const draftKey = (lang: OjLanguage) => `apcs_oj_draft_v2:${problem.slug}:${lang}`;
 
   useEffect(() => {
     try {
@@ -158,7 +158,7 @@ export function OjWorkspaceClient({
     } catch {
       // ignore storage errors
     }
-    setCode(language === "python" ? problem.starter_python : problem.starter_cpp);
+    setCode("");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [language, problem.slug]);
 
@@ -171,10 +171,8 @@ export function OjWorkspaceClient({
     }
   }
 
-  function handleResetTemplate() {
-    const template =
-      language === "python" ? problem.starter_python : problem.starter_cpp;
-    setCode(template);
+  function handleClearCode() {
+    setCode("");
     try {
       localStorage.removeItem(draftKey(language));
     } catch {
@@ -292,13 +290,18 @@ export function OjWorkspaceClient({
           <span className="font-code text-sm font-extrabold text-[#7AA4FF]">
             {problem.code}
           </span>
+          {problem.exam_ym && (
+            <span className="rounded border border-[#14B8C4]/50 bg-[#14B8C4]/15 px-1.5 py-0.5 font-code text-[11px] font-bold text-[#5EEAD4]">
+              {problem.exam_ym}
+            </span>
+          )}
           <h1 className="text-base sm:text-lg font-extrabold text-white truncate">
             {problem.title}
           </h1>
           <span
             className={`rounded border px-1.5 py-0.5 text-[11px] font-bold ${DIFF_TONE[problem.difficulty]}`}
           >
-            {DIFFICULTY_LABELS[problem.difficulty]}
+            {OJ_LEVEL_LABELS[problem.difficulty]}
           </span>
           {problem.user_status === "AC" && (
             <OjVerdictBadge verdict="AC" />
@@ -611,11 +614,11 @@ export function OjWorkspaceClient({
 
             <button
               type="button"
-              onClick={handleResetTemplate}
+              onClick={handleClearCode}
               className="rail-btn inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-bold"
             >
               <RotateCcw className="h-3.5 w-3.5" />
-              <span>重設範本</span>
+              <span>清空程式碼</span>
             </button>
           </div>
 

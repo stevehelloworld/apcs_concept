@@ -121,23 +121,55 @@ export async function syncSupplementalSeedQuestions(db: DbClient): Promise<void>
 }
 
 export async function syncSeedOjProblems(db: DbClient): Promise<void> {
-  const existingRows = await db.queryAll<{ code: string }>(
-    "SELECT code FROM oj_problems WHERE created_by IS NULL"
+  const existingRows = await db.queryAll<{
+    id: number;
+    code: string;
+    exam_ym: string;
+    starter_python: string;
+    starter_cpp: string;
+  }>(
+    "SELECT id, code, exam_ym, starter_python, starter_cpp FROM oj_problems WHERE created_by IS NULL"
   );
-  const existingCodes = new Set(existingRows.map((r) => String(r.code)));
+  const existingByCode = new Map(existingRows.map((r) => [String(r.code), r]));
+
+  const updateStmts: Array<{ sql: string; args: Array<string | number | null> }> = [];
+  const insertStmts: Array<{ sql: string; args: Array<string | number | null> }> = [];
 
   for (const problem of SEED_OJ_PROBLEMS) {
-    if (existingCodes.has(problem.code)) continue;
-    const insertRes = await db.run(
-      `INSERT OR IGNORE INTO oj_problems (
-        slug, code, title, difficulty, tags_json, time_limit_ms, memory_limit_mb,
+    const existing = existingByCode.get(problem.code);
+    if (existing) {
+      if (
+        String(existing.exam_ym ?? "") !== problem.exam_ym ||
+        String(existing.starter_python ?? "") !== "" ||
+        String(existing.starter_cpp ?? "") !== ""
+      ) {
+        updateStmts.push({
+          sql: `UPDATE oj_problems
+                SET exam_ym = ?, title = ?, difficulty = ?, starter_python = '', starter_cpp = '', sort_order = ?, updated_at = datetime('now')
+                WHERE code = ? AND created_by IS NULL`,
+          args: [
+            problem.exam_ym,
+            problem.title,
+            problem.difficulty,
+            problem.sort_order,
+            problem.code,
+          ],
+        });
+      }
+      continue;
+    }
+
+    insertStmts.push({
+      sql: `INSERT OR IGNORE INTO oj_problems (
+        slug, code, exam_ym, title, difficulty, tags_json, time_limit_ms, memory_limit_mb,
         statement_md, input_format, output_format, constraints_text, samples_json,
         starter_python, starter_cpp, editorial_md, created_by, class_id,
         is_published, sort_order
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, 1, ?)`,
-      [
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, 1, ?)`,
+      args: [
         problem.slug,
         problem.code,
+        problem.exam_ym,
         problem.title,
         problem.difficulty,
         JSON.stringify(problem.tags),
@@ -152,27 +184,34 @@ export async function syncSeedOjProblems(db: DbClient): Promise<void> {
         problem.starter_cpp,
         problem.editorial_md,
         problem.sort_order,
-      ]
-    );
+      ],
+    });
+  }
 
-    let problemId = Number(insertRes.lastInsertRowid || 0);
-    if (!problemId) {
-      const row = await db.queryOne<{ id: number }>(
-        "SELECT id FROM oj_problems WHERE code = ?",
-        [problem.code]
-      );
-      problemId = Number(row?.id ?? 0);
-    }
-    if (!problemId) continue;
+  if (updateStmts.length > 0) {
+    await db.execBatch(updateStmts);
+  }
+  for (let i = 0; i < insertStmts.length; i += 30) {
+    await db.execBatch(insertStmts.slice(i, i + 30));
+  }
 
-    const existingCaseCnt = await db.queryOne<{ cnt: number }>(
-      "SELECT COUNT(*) AS cnt FROM oj_test_cases WHERE problem_id = ?",
-      [problemId]
-    );
-    if (Number(existingCaseCnt?.cnt ?? 0) > 0) continue;
+  const allBuiltinRows = await db.queryAll<{ id: number; code: string }>(
+    "SELECT id, code FROM oj_problems WHERE created_by IS NULL"
+  );
+  const codeToId = new Map(allBuiltinRows.map((r) => [String(r.code), Number(r.id)]));
+  const caseCountRows = await db.queryAll<{ problem_id: number; cnt: number }>(
+    "SELECT problem_id, COUNT(*) AS cnt FROM oj_test_cases GROUP BY problem_id"
+  );
+  const hasCasesSet = new Set(
+    caseCountRows.filter((r) => Number(r.cnt) > 0).map((r) => Number(r.problem_id))
+  );
 
-    await db.execBatch(
-      problem.test_cases.map((tc) => ({
+  const caseStmts: Array<{ sql: string; args: Array<string | number | null> }> = [];
+  for (const problem of SEED_OJ_PROBLEMS) {
+    const problemId = codeToId.get(problem.code);
+    if (!problemId || hasCasesSet.has(problemId)) continue;
+    for (const tc of problem.test_cases) {
+      caseStmts.push({
         sql: `INSERT INTO oj_test_cases (
           problem_id, subtask_group, subtask_name, subtask_points,
           is_sample, stdin_text, expected_output, sort_order
@@ -187,8 +226,12 @@ export async function syncSeedOjProblems(db: DbClient): Promise<void> {
           tc.expected_output,
           tc.sort_order,
         ],
-      }))
-    );
+      });
+    }
+  }
+
+  for (let i = 0; i < caseStmts.length; i += 80) {
+    await db.execBatch(caseStmts.slice(i, i + 80));
   }
 }
 

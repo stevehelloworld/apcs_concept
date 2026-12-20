@@ -25,7 +25,7 @@ import type {
   OjSubmissionDetail,
   OjVerdict,
 } from "@/lib/types";
-import { DIFFICULTY_LABELS, OJ_LANGUAGE_LABELS } from "@/lib/types";
+import { OJ_LANGUAGE_LABELS, OJ_LEVEL_LABELS } from "@/lib/types";
 import { OjVerdictBadge } from "../oj/OjVerdictBadge";
 import { OjSubmissionModal } from "../oj/OjSubmissionModal";
 
@@ -51,6 +51,7 @@ function makeEmptyForm() {
     is_builtin: false,
     code: "",
     slug: "",
+    exam_ym: "",
     title: "",
     difficulty: "basic" as Difficulty,
     tagsText: "陣列, 迴圈",
@@ -63,10 +64,8 @@ function makeEmptyForm() {
     input_format: "",
     output_format: "",
     constraints_text: "",
-    starter_python:
-      "import sys\n\ndef main():\n    data = sys.stdin.read().split()\n    if not data:\n        return\n    # TODO\n\nif __name__ == '__main__':\n    main()\n",
-    starter_cpp:
-      "#include <iostream>\nusing namespace std;\n\nint main() {\n    ios::sync_with_stdio(false);\n    cin.tie(nullptr);\n    // TODO\n    return 0;\n}\n",
+    starter_python: "",
+    starter_cpp: "",
     editorial_md: "",
     samples: [{ input: "", output: "", explanation: "" }] as OjSampleCase[],
     test_cases: [
@@ -94,6 +93,7 @@ const SAMPLE_IMPORT_TEMPLATE = JSON.stringify(
   {
     code: "P101",
     slug: "p101-two-sum-demo",
+    exam_ym: "2026-12",
     title: "兩數總和示範題",
     difficulty: "basic",
     tags: ["基本運算", "輸入輸出"],
@@ -104,8 +104,8 @@ const SAMPLE_IMPORT_TEMPLATE = JSON.stringify(
     output_format: "輸出一行整數 a + b。",
     constraints_text: "-10^9 <= a, b <= 10^9",
     samples: [{ input: "3 5\n", output: "8\n", explanation: "3 + 5 = 8" }],
-    starter_python: "a, b = map(int, input().split())\nprint(a + b)\n",
-    starter_cpp: "#include <iostream>\nusing namespace std;\nint main(){ long long a,b; cin>>a>>b; cout<<a+b<<'\\n'; }\n",
+    starter_python: "",
+    starter_cpp: "",
     editorial_md: "直接讀入兩整數相加輸出即可，C++ 建議用 long long。",
     test_cases: [
       {
@@ -176,6 +176,7 @@ export function TeacherOjClient({
       is_builtin: p.is_builtin,
       code: p.code,
       slug: p.slug,
+      exam_ym: p.exam_ym ?? "",
       title: p.title,
       difficulty: p.difficulty,
       tagsText: p.tags.join(", "),
@@ -216,6 +217,7 @@ export function TeacherOjClient({
       const payload = {
         code: editing.code.trim(),
         slug: editing.slug.trim(),
+        exam_ym: editing.exam_ym.trim(),
         title: editing.title.trim(),
         difficulty: editing.difficulty,
         tags: editing.tagsText
@@ -465,11 +467,11 @@ export function TeacherOjClient({
                       {p.title}
                     </Link>
                     <div className="mt-0.5 text-[11px] text-[#7E91B8] font-code">
-                      /oj/{p.slug} · {p.is_builtin ? "內建示範題" : p.class_name || "全站公開"}
+                      {p.exam_ym ? `${p.exam_ym} · ` : ""}/oj/{p.slug} · {p.is_builtin ? "內建考古題" : p.class_name || "全站公開"}
                     </div>
                   </td>
                   <td className="px-3 py-3 text-[#B8C5E0]">
-                    {DIFFICULTY_LABELS[p.difficulty]}
+                    {OJ_LEVEL_LABELS[p.difficulty]}
                   </td>
                   <td className="px-3 py-3 font-code text-[11px] text-[#B8C5E0] tabular-nums">
                     {p.time_limit_ms} ms / {p.memory_limit_mb} MB
@@ -773,7 +775,7 @@ export function TeacherOjClient({
             </div>
 
             <div className="overflow-y-auto p-4 space-y-4 text-xs">
-              <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-5 gap-3">
                 <div>
                   <label className="mb-1 block font-bold text-[#B8C5E0]">題號 (code)*</label>
                   <input
@@ -781,8 +783,17 @@ export function TeacherOjClient({
                     disabled={Boolean(editing.id)}
                     value={editing.code}
                     onChange={(e) => setEditing({ ...editing, code: e.target.value })}
-                    placeholder="P004"
+                    placeholder="P068"
                     className="w-full rounded border border-white/25 bg-[#070C22] px-2.5 py-1.5 font-code text-white disabled:opacity-50"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block font-bold text-[#B8C5E0]">場次年月</label>
+                  <input
+                    value={editing.exam_ym}
+                    onChange={(e) => setEditing({ ...editing, exam_ym: e.target.value })}
+                    placeholder="2026-11"
+                    className="w-full rounded border border-white/25 bg-[#070C22] px-2.5 py-1.5 font-code text-white"
                   />
                 </div>
                 <div>
@@ -791,7 +802,7 @@ export function TeacherOjClient({
                     disabled={Boolean(editing.id)}
                     value={editing.slug}
                     onChange={(e) => setEditing({ ...editing, slug: e.target.value })}
-                    placeholder="p004-my-problem"
+                    placeholder="p068-my-problem"
                     className="w-full rounded border border-white/25 bg-[#070C22] px-2.5 py-1.5 font-code text-white disabled:opacity-50"
                   />
                 </div>
@@ -816,8 +827,8 @@ export function TeacherOjClient({
                     }
                     className="w-full rounded border border-white/25 bg-[#070C22] px-2 py-1.5 text-white"
                   >
-                    <option value="basic">基礎</option>
-                    <option value="medium">中等</option>
+                    <option value="basic">初級</option>
+                    <option value="medium">中級</option>
                     <option value="advanced">進階</option>
                   </select>
                 </div>

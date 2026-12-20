@@ -146,6 +146,7 @@ const SQLITE_SCHEMA_STATEMENTS: string[] = [
     code TEXT UNIQUE NOT NULL,
     title TEXT NOT NULL,
     difficulty TEXT NOT NULL CHECK(difficulty IN ('basic','medium','advanced')),
+    exam_ym TEXT NOT NULL DEFAULT '',
     tags_json TEXT NOT NULL DEFAULT '[]',
     time_limit_ms INTEGER NOT NULL DEFAULT 1000,
     memory_limit_mb INTEGER NOT NULL DEFAULT 256,
@@ -321,6 +322,7 @@ const POSTGRES_SCHEMA_STATEMENTS: string[] = [
     code TEXT UNIQUE NOT NULL,
     title TEXT NOT NULL,
     difficulty TEXT NOT NULL CHECK(difficulty IN ('basic','medium','advanced')),
+    exam_ym TEXT NOT NULL DEFAULT '',
     tags_json TEXT NOT NULL DEFAULT '[]',
     time_limit_ms INTEGER NOT NULL DEFAULT 1000,
     memory_limit_mb INTEGER NOT NULL DEFAULT 256,
@@ -701,6 +703,19 @@ export async function getDb(): Promise<DbClient> {
       }
 
       await client.execBatch(schemaStatements);
+      if (client.storageMode === "neon-postgres") {
+        await client.run(
+          "ALTER TABLE oj_problems ADD COLUMN IF NOT EXISTS exam_ym TEXT NOT NULL DEFAULT ''"
+        );
+      } else {
+        try {
+          await client.run(
+            "ALTER TABLE oj_problems ADD COLUMN exam_ym TEXT NOT NULL DEFAULT ''"
+          );
+        } catch {
+          // Column already exists
+        }
+      }
       await seedDatabaseIfEmpty(client);
 
       globalThis.__apcsDbClient = client;

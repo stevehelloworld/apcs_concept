@@ -47,6 +47,7 @@ export async function POST(req: Request) {
       slug?: string;
       title?: string;
       difficulty?: string;
+      exam_ym?: string;
       tags?: string[];
       time_limit_ms?: number;
       memory_limit_mb?: number;
@@ -81,6 +82,7 @@ export async function POST(req: Request) {
 
     const difficulty: Difficulty =
       body.difficulty === "medium" || body.difficulty === "advanced" ? body.difficulty : "basic";
+    const examYm = typeof body.exam_ym === "string" ? body.exam_ym.trim().slice(0, 20) : "";
     const timeLimitMs = Math.min(Math.max(Number(body.time_limit_ms ?? 1000) || 1000, 200), 5000);
     const memoryLimitMb = Math.min(Math.max(Number(body.memory_limit_mb ?? 256) || 256, 64), 1024);
 
@@ -121,16 +123,17 @@ export async function POST(req: Request) {
 
     const insertRes = await db.run(
       `INSERT INTO oj_problems (
-        slug, code, title, difficulty, tags_json, time_limit_ms, memory_limit_mb,
+        slug, code, title, difficulty, exam_ym, tags_json, time_limit_ms, memory_limit_mb,
         statement_md, input_format, output_format, constraints_text, samples_json,
         starter_python, starter_cpp, editorial_md, created_by, class_id,
         is_published, sort_order
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         slug,
         code,
         title,
         difficulty,
+        examYm,
         JSON.stringify(tags),
         timeLimitMs,
         memoryLimitMb,
