@@ -199,6 +199,14 @@ const SQLITE_SCHEMA_STATEMENTS: string[] = [
     meta_value TEXT NOT NULL,
     updated_at TEXT NOT NULL DEFAULT (datetime('now'))
   )`,
+  `CREATE TABLE IF NOT EXISTS oj_ai_diagnoses (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    submission_id INTEGER UNIQUE NOT NULL REFERENCES oj_submissions(id) ON DELETE CASCADE,
+    provider TEXT NOT NULL DEFAULT '',
+    model TEXT NOT NULL DEFAULT '',
+    diagnosis_md TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  )`,
   `CREATE INDEX IF NOT EXISTS idx_sessions_token ON sessions(token_hash)`,
   `CREATE INDEX IF NOT EXISTS idx_class_members_student ON class_members(student_id)`,
   `CREATE INDEX IF NOT EXISTS idx_questions_topic ON questions(topic_id)`,
@@ -374,6 +382,14 @@ const POSTGRES_SCHEMA_STATEMENTS: string[] = [
     meta_key TEXT UNIQUE NOT NULL,
     meta_value TEXT NOT NULL,
     updated_at TEXT NOT NULL DEFAULT (${PG_NOW_EXPR})
+  )`,
+  `CREATE TABLE IF NOT EXISTS oj_ai_diagnoses (
+    id SERIAL PRIMARY KEY,
+    submission_id INTEGER UNIQUE NOT NULL REFERENCES oj_submissions(id) ON DELETE CASCADE,
+    provider TEXT NOT NULL DEFAULT '',
+    model TEXT NOT NULL DEFAULT '',
+    diagnosis_md TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (${PG_NOW_EXPR})
   )`,
   `CREATE INDEX IF NOT EXISTS idx_sessions_token ON sessions(token_hash)`,
   `CREATE INDEX IF NOT EXISTS idx_class_members_student ON class_members(student_id)`,

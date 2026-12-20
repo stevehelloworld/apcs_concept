@@ -1,0 +1,60 @@
+import { NextResponse } from "next/server";
+import { requireRole } from "@/lib/auth";
+import { getDb } from "@/lib/db";
+import {
+  getTeacherAiConfigStatus,
+  saveTeacherAiKey,
+  type OjAiProviderKey,
+} from "@/lib/oj-ai";
+
+export const dynamic = "force-dynamic";
+
+function isValidProvider(val: unknown): val is OjAiProviderKey {
+  return val === "gemini" || val === "groq" || val === "openrouter";
+}
+
+export async function GET(req: Request) {
+  const auth = await requireRole("teacher");
+  if (!auth.ok) return auth.response;
+
+  try {
+    const db = await getDb();
+    const status = await getTeacherAiConfigStatus(
+      db,
+      req.headers.get("x-vercel-oidc-token")
+    );
+    return NextResponse.json(status);
+  } catch (err) {
+    console.error("GET /api/teacher/oj/ai-config error", err);
+    return NextResponse.json({ error: "無法讀取 AI 設定狀態。" }, { status: 500 });
+  }
+}
+
+export async function POST(req: Request) {
+  const auth = await requireRole("teacher");
+  if (!auth.ok) return auth.response;
+
+  try {
+    const body = (await req.json().catch(() => ({}))) as {
+      provider?: string;
+      apiKey?: string;
+    };
+    if (!isValidProvider(body.provider)) {
+      return NextResponse.json({ error: "不支援的 AI 服務商。" }, { status: 400 });
+    }
+    const apiKey = typeof body.apiKey === "string" ? body.apiKey : "";
+    const db = await getDb();
+    const saved = await saveTeacherAiKey(db, body.provider, apiKey);
+    if (!saved.ok) {
+      return NextResponse.json({ error: saved.error }, { status: 400 });
+    }
+    const status = await getTeacherAiConfigStatus(
+      db,
+      req.headers.get("x-vercel-oidc-token")
+    );
+    return NextResponse.json({ ok: true, ...status });
+  } catch (err) {
+    console.error("POST /api/teacher/oj/ai-config error", err);
+    return NextResponse.json({ error: "儲存 AI 金鑰失敗。" }, { status: 500 });
+  }
+}

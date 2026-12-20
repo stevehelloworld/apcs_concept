@@ -6,19 +6,23 @@ import {
   AlertTriangle,
   Code2,
   Edit3,
+  ExternalLink,
   Eye,
   EyeOff,
   FileJson,
   History,
+  KeyRound,
   ListChecks,
   Plus,
   RefreshCw,
   RotateCcw,
   Save,
+  Sparkles,
   Trash2,
   Trophy,
   X,
 } from "lucide-react";
+import type { OjAiConfigSummary, OjAiProviderKey } from "@/lib/oj-ai";
 import type {
   ClassRecord,
   Difficulty,
@@ -162,6 +166,64 @@ export function TeacherOjClient({
   const [loadingCellSub, setLoadingCellSub] = useState(false);
   const [activeSub, setActiveSub] = useState<OjSubmissionDetail | null>(null);
   const [lastRefreshedAt, setLastRefreshedAt] = useState<string>("");
+  const [aiConfigOpen, setAiConfigOpen] = useState(false);
+  const [aiConfig, setAiConfig] = useState<OjAiConfigSummary | null>(null);
+  const [aiConfigLoading, setAiConfigLoading] = useState(false);
+  const [aiKeyInputs, setAiKeyInputs] = useState<Record<OjAiProviderKey, string>>({
+    gemini: "",
+    groq: "",
+    openrouter: "",
+  });
+  const [aiConfigMsg, setAiConfigMsg] = useState<string | null>(null);
+  const [aiConfigErr, setAiConfigErr] = useState<string | null>(null);
+  const [aiSavingProvider, setAiSavingProvider] = useState<OjAiProviderKey | null>(null);
+
+  const loadAiConfig = useCallback(async () => {
+    setAiConfigLoading(true);
+    setAiConfigErr(null);
+    try {
+      const res = await fetch("/api/teacher/oj/ai-config");
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "無法載入 AI 設定");
+      setAiConfig(data as OjAiConfigSummary);
+    } catch (err) {
+      setAiConfigErr(err instanceof Error ? err.message : "無法載入 AI 設定");
+    } finally {
+      setAiConfigLoading(false);
+    }
+  }, []);
+
+  function openAiSettings() {
+    setAiConfigMsg(null);
+    setAiConfigErr(null);
+    setAiConfigOpen(true);
+    void loadAiConfig();
+  }
+
+  async function handleSaveAiKey(provider: OjAiProviderKey, clear = false) {
+    setAiSavingProvider(provider);
+    setAiConfigMsg(null);
+    setAiConfigErr(null);
+    try {
+      const res = await fetch("/api/teacher/oj/ai-config", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          provider,
+          apiKey: clear ? "" : aiKeyInputs[provider],
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "儲存失敗");
+      setAiConfig(data as OjAiConfigSummary);
+      setAiKeyInputs((prev) => ({ ...prev, [provider]: "" }));
+      setAiConfigMsg(clear ? "已清除金鑰。" : "已儲存免費 AI 金鑰！現在可以直接在提交視窗使用「AI 分析錯誤」。");
+    } catch (err) {
+      setAiConfigErr(err instanceof Error ? err.message : "儲存失敗");
+    } finally {
+      setAiSavingProvider(null);
+    }
+  }
 
   const activeProblemIds = useMemo(() => {
     const ids = new Set<number>();
@@ -530,6 +592,14 @@ export function TeacherOjClient({
               }`}
             />
             <span>自動更新 (15秒)</span>
+          </button>
+          <button
+            type="button"
+            onClick={openAiSettings}
+            className="rail-btn inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold"
+          >
+            <Sparkles className="h-3.5 w-3.5 text-[#5EEAD4]" />
+            <span>免費 AI 設定</span>
           </button>
           <button
             type="button"
@@ -1548,9 +1618,143 @@ export function TeacherOjClient({
         </div>
       )}
 
+      {/* Free AI Diagnosis Settings Modal */}
+      {aiConfigOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-3 sm:p-5 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          aria-label="免費 AI 診斷設定"
+          onClick={() => setAiConfigOpen(false)}
+        >
+          <div
+            className="rail-frame max-h-[88vh] w-full max-w-2xl flex flex-col overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-white/20 px-4 py-3">
+              <div className="flex items-center gap-2">
+                <Sparkles className="h-4 w-4 text-[#5EEAD4]" />
+                <h2 className="text-sm font-extrabold text-white">免費 AI 程式碼診斷設定</h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setAiConfigOpen(false)}
+                className="rail-btn p-1.5"
+                aria-label="關閉 AI 設定視窗"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="p-4 space-y-4 overflow-y-auto text-xs">
+              <div className="rail-well p-3 space-y-1">
+                <div className="font-bold text-[#B8C5E0]">目前狀態</div>
+                {aiConfigLoading ? (
+                  <div className="text-[#7E91B8]">檢查設定中…</div>
+                ) : aiConfig?.ready ? (
+                  <div className="text-[#4ADE80] font-bold">
+                    已就緒：優先使用 {aiConfig.activeProvider}
+                  </div>
+                ) : (
+                  <div className="text-[#FFD452] font-bold">
+                    尚未設定免費 AI 金鑰（填入下方任一免綁卡金鑰即可立即啟用）
+                  </div>
+                )}
+                {aiConfig?.gateway.configured && (
+                  <div className="text-[11px] text-[#7E91B8]">
+                    偵測到 Vercel AI Gateway 憑證（{aiConfig.gateway.hint}），若未設定自訂金鑰將自動使用作為備援。
+                  </div>
+                )}
+              </div>
+
+              {aiConfigErr && (
+                <div className="rounded border border-[#E21D2D]/50 bg-[#E21D2D]/15 px-3 py-2 text-[#FF7A85]">
+                  {aiConfigErr}
+                </div>
+              )}
+              {aiConfigMsg && (
+                <div className="rounded border border-[#22B14C]/50 bg-[#22B14C]/15 px-3 py-2 text-[#4ADE80]">
+                  {aiConfigMsg}
+                </div>
+              )}
+
+              <div className="space-y-3">
+                {(aiConfig?.providers ?? []).map((p) => (
+                  <div key={p.key} className="rail-well p-3 space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <KeyRound className="h-3.5 w-3.5 text-[#7AA4FF]" />
+                        <span className="font-extrabold text-white">{p.label}</span>
+                        {p.configured ? (
+                          <span className="rounded border border-[#22B14C]/50 bg-[#22B14C]/15 px-1.5 py-0.5 font-code text-[10px] font-bold text-[#4ADE80]">
+                            已設定 ({p.source === "env" ? "環境變數" : "後台"} · {p.hint})
+                          </span>
+                        ) : (
+                          <span className="rounded border border-white/20 px-1.5 py-0.5 text-[10px] text-[#7E91B8]">
+                            未設定
+                          </span>
+                        )}
+                      </div>
+                      <a
+                        href={p.signupUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 font-bold text-[#7AA4FF] hover:underline"
+                      >
+                        免費申請金鑰
+                        <ExternalLink className="h-3 w-3" />
+                      </a>
+                    </div>
+                    <p className="text-[11px] text-[#B8C5E0]">{p.freeTierNote}</p>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <input
+                        type="password"
+                        value={aiKeyInputs[p.key]}
+                        onChange={(e) =>
+                          setAiKeyInputs((prev) => ({ ...prev, [p.key]: e.target.value }))
+                        }
+                        placeholder="貼上 API Key（儲存於伺服器資料庫，僅教師可用且不外洩明碼）"
+                        autoComplete="off"
+                        className="flex-1 min-w-[200px] rail-input px-2.5 py-1.5 font-code text-xs"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => void handleSaveAiKey(p.key, false)}
+                        disabled={aiSavingProvider === p.key || !aiKeyInputs[p.key].trim()}
+                        className="rail-btn-green px-3 py-1.5 font-bold disabled:opacity-50"
+                      >
+                        {aiSavingProvider === p.key ? "儲存中…" : "儲存"}
+                      </button>
+                      {p.source === "db" && (
+                        <button
+                          type="button"
+                          onClick={() => void handleSaveAiKey(p.key, true)}
+                          disabled={aiSavingProvider === p.key}
+                          className="rail-btn px-2.5 py-1.5 font-bold text-[#FF7A85] disabled:opacity-50"
+                        >
+                          清除
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <p className="text-[11px] text-[#7E91B8]">
+                分析結果會快取於資料庫，同一筆提交重複開啟不會消耗額度；學生端完全看不到此功能。
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+
       <OjSubmissionModal
         submissionId={activeSub?.id ?? null}
         initialDetail={activeSub}
+        enableTeacherAi
+        onOpenAiSettings={() => {
+          setActiveSub(null);
+          openAiSettings();
+        }}
         onClose={() => setActiveSub(null)}
       />
     </div>

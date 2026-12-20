@@ -1,10 +1,129 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Check, Clock, Copy, Cpu, X } from "lucide-react";
+import { Check, Clock, Copy, Cpu, Loader2, RefreshCw, Sparkles, X } from "lucide-react";
 import type { OjSubmissionDetail } from "@/lib/types";
 import { OJ_LANGUAGE_LABELS } from "@/lib/types";
 import { OjVerdictBadge } from "./OjVerdictBadge";
+
+interface AiDiagnosisView {
+  id: number;
+  submission_id: number;
+  provider: string;
+  model: string;
+  diagnosis_md: string;
+  created_at: string;
+}
+
+function renderAiInline(line: string) {
+  const tokens = line.split(/(`[^`]+`|\*\*[^*]+\*\*)/g);
+  return tokens.map((tok, i) => {
+    if (tok.startsWith("`") && tok.endsWith("`") && tok.length >= 2) {
+      return (
+        <code
+          key={i}
+          className="rounded border border-white/15 bg-white/[0.06] px-1 py-0.5 font-code text-[0.9em] text-[#FFD452]"
+        >
+          {tok.slice(1, -1)}
+        </code>
+      );
+    }
+    if (tok.startsWith("**") && tok.endsWith("**") && tok.length >= 4) {
+      return (
+        <strong key={i} className="font-bold text-white">
+          {tok.slice(2, -2)}
+        </strong>
+      );
+    }
+    return <span key={i}>{tok}</span>;
+  });
+}
+
+function AiMarkdown({ text }: { text: string }) {
+  const lines = text.replace(/\r\n/g, "\n").split("\n");
+  const blocks: Array<{ kind: "code"; lang: string; content: string } | { kind: "line"; line: string }> = [];
+  let inCode = false;
+  let codeLang = "";
+  let codeBuf: string[] = [];
+
+  for (const line of lines) {
+    const trimmed = line.trim();
+    if (trimmed.startsWith("```")) {
+      if (!inCode) {
+        inCode = true;
+        codeLang = trimmed.slice(3).trim();
+        codeBuf = [];
+      } else {
+        blocks.push({ kind: "code", lang: codeLang, content: codeBuf.join("\n") });
+        inCode = false;
+        codeLang = "";
+        codeBuf = [];
+      }
+      continue;
+    }
+    if (inCode) {
+      codeBuf.push(line);
+    } else {
+      blocks.push({ kind: "line", line });
+    }
+  }
+  if (inCode && codeBuf.length > 0) {
+    blocks.push({ kind: "code", lang: codeLang, content: codeBuf.join("\n") });
+  }
+
+  return (
+    <div className="space-y-1.5 text-xs leading-relaxed text-white">
+      {blocks.map((block, idx) => {
+        if (block.kind === "code") {
+          return (
+            <pre
+              key={idx}
+              className="overflow-x-auto rounded border border-white/15 bg-[#0B1230] p-2.5 font-code text-[11px] leading-relaxed text-[#4ADE80]"
+            >
+              {block.content}
+            </pre>
+          );
+        }
+        const trimmed = block.line.trim();
+        if (!trimmed) return <div key={idx} className="h-1" />;
+        if (trimmed.startsWith("### ")) {
+          return (
+            <h4 key={idx} className="pt-2 text-xs font-extrabold text-[#7AA4FF]">
+              {trimmed.slice(4)}
+            </h4>
+          );
+        }
+        if (trimmed.startsWith("## ")) {
+          return (
+            <h3 key={idx} className="pt-2 text-sm font-extrabold text-[#7AA4FF]">
+              {trimmed.slice(3)}
+            </h3>
+          );
+        }
+        const numMatch = trimmed.match(/^(\d+)\.\s+(.*)$/);
+        if (numMatch) {
+          return (
+            <div key={idx} className="pl-2 flex gap-2">
+              <span className="font-code font-bold text-[#7AA4FF] shrink-0 tabular-nums">
+                {numMatch[1]}.
+              </span>
+              <span className="min-w-0">{renderAiInline(numMatch[2])}</span>
+            </div>
+          );
+        }
+        if (trimmed.startsWith("- ") || trimmed.startsWith("* ")) {
+          return (
+            <div key={idx} className="pl-3 flex gap-2">
+              <span className="text-[#14B8C4] shrink-0">•</span>
+              <span className="min-w-0">{renderAiInline(trimmed.slice(2))}</span>
+            </div>
+          );
+        }
+        return <p key={idx}>{renderAiInline(block.line)}</p>;
+      })}
+    </div>
+  );
+}
 
 export function formatTaipeiTime(raw: string | null | undefined, includeYear = true): string {
   if (!raw) return "—";
@@ -29,18 +148,75 @@ export function formatTaipeiTime(raw: string | null | undefined, includeYear = t
 interface OjSubmissionModalProps {
   submissionId: number | null;
   initialDetail?: OjSubmissionDetail | null;
+  enableTeacherAi?: boolean;
+  onOpenAiSettings?: () => void;
   onClose: () => void;
 }
 
 export function OjSubmissionModal({
   submissionId,
   initialDetail = null,
+  enableTeacherAi = false,
+  onOpenAiSettings,
   onClose,
 }: OjSubmissionModalProps) {
   const [detail, setDetail] = useState<OjSubmissionDetail | null>(initialDetail);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [aiDiag, setAiDiag] = useState<AiDiagnosisView | null>(null);
+  const [aiLoading, setAiLoading] = useState(false);
+  const [aiError, setAiError] = useState<string | null>(null);
+  const [aiNeedsSetup, setAiNeedsSetup] = useState(false);
+
+  const activeSubId = detail?.id ?? null;
+
+  useEffect(() => {
+    setAiDiag(null);
+    setAiError(null);
+    setAiNeedsSetup(false);
+    if (!enableTeacherAi || !activeSubId) return;
+    let active = true;
+    fetch(`/api/teacher/oj/submissions/${activeSubId}/diagnose`)
+      .then(async (res) => {
+        if (!res.ok) return null;
+        const d = await res.json();
+        return (d.diagnosis ?? null) as AiDiagnosisView | null;
+      })
+      .then((diag) => {
+        if (active && diag) setAiDiag(diag);
+      })
+      .catch(() => {
+        // Ignore background cache load errors
+      });
+    return () => {
+      active = false;
+    };
+  }, [enableTeacherAi, activeSubId]);
+
+  async function handleRunAiDiagnosis(force = false) {
+    if (!activeSubId || aiLoading) return;
+    setAiLoading(true);
+    setAiError(null);
+    setAiNeedsSetup(false);
+    try {
+      const res = await fetch(`/api/teacher/oj/submissions/${activeSubId}/diagnose`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ force }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setAiNeedsSetup(Boolean(data.needsSetup));
+        throw new Error(data.error || "AI 分析失敗");
+      }
+      setAiDiag(data.diagnosis as AiDiagnosisView);
+    } catch (err) {
+      setAiError(err instanceof Error ? err.message : "AI 分析失敗");
+    } finally {
+      setAiLoading(false);
+    }
+  }
 
   async function handleCopyCode() {
     if (!detail?.code) return;
@@ -264,6 +440,87 @@ export function OjSubmissionModal({
                   </div>
                 );
               })()}
+
+              {enableTeacherAi && (
+                <div className="rail-well border-[#14B8C4]/40 p-3.5 space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#5EEAD4]">
+                        <Sparkles className="h-3.5 w-3.5" />
+                        AI 錯誤診斷（教師專用）
+                      </span>
+                      {aiDiag && (
+                        <span className="rounded border border-white/15 bg-white/[0.04] px-1.5 py-0.5 font-code text-[10px] text-[#B8C5E0]">
+                          {aiDiag.provider} · {aiDiag.model}
+                        </span>
+                      )}
+                      {aiDiag && (
+                        <span className="font-code text-[10px] text-[#7E91B8]">
+                          {formatTaipeiTime(aiDiag.created_at, false)}
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="flex items-center gap-1.5">
+                      {onOpenAiSettings && (
+                        <button
+                          type="button"
+                          onClick={onOpenAiSettings}
+                          className="rail-btn px-2 py-1 text-[11px] font-bold"
+                        >
+                          AI 設定
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => void handleRunAiDiagnosis(Boolean(aiDiag))}
+                        disabled={aiLoading}
+                        className="rail-btn-cobalt inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-bold disabled:opacity-50"
+                      >
+                        {aiLoading ? (
+                          <Loader2 className="h-3 w-3 animate-spin" />
+                        ) : aiDiag ? (
+                          <RefreshCw className="h-3 w-3" />
+                        ) : (
+                          <Sparkles className="h-3 w-3" />
+                        )}
+                        <span>
+                          {aiLoading
+                            ? "AI 分析中…"
+                            : aiDiag
+                              ? "重新分析"
+                              : detail.verdict === "AC"
+                                ? "AI 程式碼點評"
+                                : "AI 分析錯誤"}
+                        </span>
+                      </button>
+                    </div>
+                  </div>
+
+                  {aiError && (
+                    <div className="rounded border border-[#E21D2D]/45 bg-[#E21D2D]/12 px-3 py-2 text-xs text-[#FF7A85] flex flex-wrap items-center justify-between gap-2">
+                      <span>{aiError}</span>
+                      {aiNeedsSetup && onOpenAiSettings && (
+                        <button
+                          type="button"
+                          onClick={onOpenAiSettings}
+                          className="rail-btn px-2.5 py-1 text-[11px] font-bold shrink-0"
+                        >
+                          設定免費 AI Key →
+                        </button>
+                      )}
+                    </div>
+                  )}
+
+                  {!aiDiag && !aiLoading && !aiError && (
+                    <p className="text-[11px] text-[#B8C5E0]">
+                      點擊右側「{detail.verdict === "AC" ? "AI 程式碼點評" : "AI 分析錯誤"}」，系統將自動比對題敘、行號與失敗測資，產出繁體中文錯誤分析與課堂引導問句。
+                    </p>
+                  )}
+
+                  {aiDiag && <AiMarkdown text={aiDiag.diagnosis_md} />}
+                </div>
+              )}
 
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between gap-2">
