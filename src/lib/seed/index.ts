@@ -156,10 +156,26 @@ export async function syncSeedOjProblems(db: DbClient): Promise<void> {
     id: number;
     code: string;
     exam_ym: string;
+    title: string;
+    difficulty: string;
+    tags_json: string;
+    time_limit_ms: number;
+    memory_limit_mb: number;
+    statement_md: string;
+    input_format: string;
+    output_format: string;
+    constraints_text: string;
+    samples_json: string;
     starter_python: string;
     starter_cpp: string;
+    editorial_md: string;
+    sort_order: number;
   }>(
-    "SELECT id, code, exam_ym, starter_python, starter_cpp FROM oj_problems WHERE created_by IS NULL"
+    `SELECT id, code, exam_ym, title, difficulty, tags_json, time_limit_ms, memory_limit_mb,
+            statement_md, input_format, output_format, constraints_text, samples_json,
+            starter_python, starter_cpp, editorial_md, sort_order
+     FROM oj_problems
+     WHERE created_by IS NULL`
   );
   const existingByCode = new Map(existingRows.map((r) => [String(r.code), r]));
 
@@ -167,21 +183,51 @@ export async function syncSeedOjProblems(db: DbClient): Promise<void> {
   const insertStmts: Array<{ sql: string; args: Array<string | number | null> }> = [];
 
   for (const problem of SEED_OJ_PROBLEMS) {
+    const tagsJson = JSON.stringify(problem.tags);
+    const samplesJson = JSON.stringify(problem.samples);
     const existing = existingByCode.get(problem.code);
     if (existing) {
-      if (
+      const changed =
         String(existing.exam_ym ?? "") !== problem.exam_ym ||
-        String(existing.starter_python ?? "") !== "" ||
-        String(existing.starter_cpp ?? "") !== ""
-      ) {
+        String(existing.title ?? "") !== problem.title ||
+        String(existing.difficulty ?? "") !== problem.difficulty ||
+        String(existing.tags_json ?? "[]") !== tagsJson ||
+        Number(existing.time_limit_ms ?? 1000) !== problem.time_limit_ms ||
+        Number(existing.memory_limit_mb ?? 256) !== problem.memory_limit_mb ||
+        String(existing.statement_md ?? "") !== problem.statement_md ||
+        String(existing.input_format ?? "") !== problem.input_format ||
+        String(existing.output_format ?? "") !== problem.output_format ||
+        String(existing.constraints_text ?? "") !== problem.constraints_text ||
+        String(existing.samples_json ?? "[]") !== samplesJson ||
+        String(existing.starter_python ?? "") !== problem.starter_python ||
+        String(existing.starter_cpp ?? "") !== problem.starter_cpp ||
+        String(existing.editorial_md ?? "") !== problem.editorial_md ||
+        Number(existing.sort_order ?? 100) !== problem.sort_order;
+
+      if (changed) {
         updateStmts.push({
           sql: `UPDATE oj_problems
-                SET exam_ym = ?, title = ?, difficulty = ?, starter_python = '', starter_cpp = '', sort_order = ?, updated_at = datetime('now')
+                SET exam_ym = ?, title = ?, difficulty = ?, tags_json = ?,
+                    time_limit_ms = ?, memory_limit_mb = ?,
+                    statement_md = ?, input_format = ?, output_format = ?, constraints_text = ?,
+                    samples_json = ?, starter_python = ?, starter_cpp = ?, editorial_md = ?,
+                    sort_order = ?, updated_at = datetime('now')
                 WHERE code = ? AND created_by IS NULL`,
           args: [
             problem.exam_ym,
             problem.title,
             problem.difficulty,
+            tagsJson,
+            problem.time_limit_ms,
+            problem.memory_limit_mb,
+            problem.statement_md,
+            problem.input_format,
+            problem.output_format,
+            problem.constraints_text,
+            samplesJson,
+            problem.starter_python,
+            problem.starter_cpp,
+            problem.editorial_md,
             problem.sort_order,
             problem.code,
           ],
@@ -203,14 +249,14 @@ export async function syncSeedOjProblems(db: DbClient): Promise<void> {
         problem.exam_ym,
         problem.title,
         problem.difficulty,
-        JSON.stringify(problem.tags),
+        tagsJson,
         problem.time_limit_ms,
         problem.memory_limit_mb,
         problem.statement_md,
         problem.input_format,
         problem.output_format,
         problem.constraints_text,
-        JSON.stringify(problem.samples),
+        samplesJson,
         problem.starter_python,
         problem.starter_cpp,
         problem.editorial_md,
@@ -219,8 +265,8 @@ export async function syncSeedOjProblems(db: DbClient): Promise<void> {
     });
   }
 
-  if (updateStmts.length > 0) {
-    await db.execBatch(updateStmts);
+  for (let i = 0; i < updateStmts.length; i += 30) {
+    await db.execBatch(updateStmts.slice(i, i + 30));
   }
   for (let i = 0; i < insertStmts.length; i += 30) {
     await db.execBatch(insertStmts.slice(i, i + 30));
@@ -232,36 +278,78 @@ export async function syncSeedOjProblems(db: DbClient): Promise<void> {
     "SELECT id, code FROM oj_problems WHERE created_by IS NULL"
   );
   const codeToId = new Map(allBuiltinRows.map((r) => [String(r.code), Number(r.id)]));
-  const caseCountRows = await db.queryAll<{ problem_id: number; cnt: number }>(
-    "SELECT problem_id, COUNT(*) AS cnt FROM oj_test_cases GROUP BY problem_id"
+  const builtinIds = new Set(codeToId.values());
+
+  const existingCaseRows = await db.queryAll<{
+    problem_id: number;
+    sort_order: number;
+    subtask_group: number;
+    subtask_name: string;
+    subtask_points: number;
+    is_sample: number;
+    stdin_text: string;
+    expected_output: string;
+  }>(
+    `SELECT problem_id, sort_order, subtask_group, subtask_name, subtask_points,
+            is_sample, stdin_text, expected_output
+     FROM oj_test_cases`
   );
-  const caseCountByProblem = new Map(
-    caseCountRows.map((r) => [Number(r.problem_id), Number(r.cnt)])
-  );
+  const existingCaseMap = new Map<string, (typeof existingCaseRows)[number]>();
+  for (const row of existingCaseRows) {
+    const pid = Number(row.problem_id);
+    if (!builtinIds.has(pid)) continue;
+    existingCaseMap.set(`${pid}:${Number(row.sort_order)}`, row);
+  }
 
   const caseStmts: Array<{ sql: string; args: Array<string | number | null> }> = [];
   for (const problem of SEED_OJ_PROBLEMS) {
     const problemId = codeToId.get(problem.code);
-    if (!problemId || (caseCountByProblem.get(problemId) ?? 0) >= problem.test_cases.length) {
-      continue;
-    }
+    if (!problemId) continue;
     for (const tc of problem.test_cases) {
-      caseStmts.push({
-        sql: `INSERT OR IGNORE INTO oj_test_cases (
-          problem_id, subtask_group, subtask_name, subtask_points,
-          is_sample, stdin_text, expected_output, sort_order
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-        args: [
-          problemId,
-          tc.subtask_group,
-          tc.subtask_name,
-          tc.subtask_points,
-          tc.is_sample ? 1 : 0,
-          tc.stdin_text,
-          tc.expected_output,
-          tc.sort_order,
-        ],
-      });
+      const existingCase = existingCaseMap.get(`${problemId}:${tc.sort_order}`);
+      const isSampleInt = tc.is_sample ? 1 : 0;
+      if (!existingCase) {
+        caseStmts.push({
+          sql: `INSERT OR IGNORE INTO oj_test_cases (
+            problem_id, subtask_group, subtask_name, subtask_points,
+            is_sample, stdin_text, expected_output, sort_order
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+          args: [
+            problemId,
+            tc.subtask_group,
+            tc.subtask_name,
+            tc.subtask_points,
+            isSampleInt,
+            tc.stdin_text,
+            tc.expected_output,
+            tc.sort_order,
+          ],
+        });
+      } else if (
+        Number(existingCase.subtask_group) !== tc.subtask_group ||
+        String(existingCase.subtask_name ?? "") !== tc.subtask_name ||
+        Number(existingCase.subtask_points) !== tc.subtask_points ||
+        Number(existingCase.is_sample) !== isSampleInt ||
+        String(existingCase.stdin_text ?? "") !== tc.stdin_text ||
+        String(existingCase.expected_output ?? "") !== tc.expected_output
+      ) {
+        caseStmts.push({
+          sql: `UPDATE oj_test_cases
+                SET subtask_group = ?, subtask_name = ?, subtask_points = ?,
+                    is_sample = ?, stdin_text = ?, expected_output = ?
+                WHERE problem_id = ? AND sort_order = ?`,
+          args: [
+            tc.subtask_group,
+            tc.subtask_name,
+            tc.subtask_points,
+            isSampleInt,
+            tc.stdin_text,
+            tc.expected_output,
+            problemId,
+            tc.sort_order,
+          ],
+        });
+      }
     }
   }
 

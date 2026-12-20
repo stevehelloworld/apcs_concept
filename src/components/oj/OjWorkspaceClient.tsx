@@ -514,7 +514,7 @@ export function OjWorkspaceClient({
                         </div>
 
                         {sample.explanation && (
-                          <div className="text-xs text-[#B8C5E0]">
+                          <div className="text-xs text-[#B8C5E0] whitespace-pre-line leading-relaxed">
                             說明：{sample.explanation}
                           </div>
                         )}
