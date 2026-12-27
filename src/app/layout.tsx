@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { getCurrentUser } from "@/lib/auth";
 import { TopNav } from "@/components/TopNav";
+import { NavigationProgress } from "@/components/NavigationProgress";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -33,6 +34,7 @@ export default async function RootLayout({
         />
       </head>
       <body className="min-h-screen rail-ground text-white antialiased">
+        <NavigationProgress />
         <div className="min-h-screen flex flex-col">
           <TopNav initialUser={user} />
           <main className="flex-1 min-w-0 pb-16 md:pb-0">{children}</main>

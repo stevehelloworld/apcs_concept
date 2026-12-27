@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 import type { AuthUser } from "@/lib/types";
 import { ClassroomQuickJump } from "./ClassroomQuickJump";
+import { emitNavigationStart } from "./NavigationProgress";
 import { ProjectorPenOverlay } from "./ProjectorPenOverlay";
 
 interface TopNavProps {
@@ -103,6 +104,7 @@ export function TopNav({ initialUser }: TopNavProps) {
     setLoggingOut(true);
     try {
       await fetch("/api/auth/logout", { method: "POST" });
+      emitNavigationStart();
       router.push("/login");
       router.refresh();
     } finally {

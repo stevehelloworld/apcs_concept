@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { AlertCircle, KeyRound, LogIn } from "lucide-react";
+import { emitNavigationStart } from "@/components/NavigationProgress";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -28,6 +29,7 @@ export default function LoginPage() {
         return;
       }
 
+      emitNavigationStart();
       if (data.user?.role === "teacher") {
         router.push("/teacher");
       } else {

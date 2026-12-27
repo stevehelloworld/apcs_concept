@@ -20,7 +20,6 @@ export default async function PracticePage({
 }) {
   const sp = await searchParams;
   const user = await getCurrentUser();
-  const topics = await listPublishedTopics(user);
 
   const initialTopic = sp.topic ?? "all";
   const initialType = sp.type ?? "all";
@@ -31,14 +30,17 @@ export default async function PracticePage({
   const rawQid = sp.qid ?? sp.q;
   const initialQuestionId = rawQid ? Number(rawQid) : null;
 
-  const initialQuestions = await queryVisibleQuestions(user, {
-    topicSlug: initialTopic,
-    questionType: initialType,
-    difficulty: initialDifficulty,
-    status: initialStatus,
-    source: initialSource,
-    assignmentId: initialAssignmentId ?? undefined,
-  });
+  const [topics, initialQuestions] = await Promise.all([
+    listPublishedTopics(user),
+    queryVisibleQuestions(user, {
+      topicSlug: initialTopic,
+      questionType: initialType,
+      difficulty: initialDifficulty,
+      status: initialStatus,
+      source: initialSource,
+      assignmentId: initialAssignmentId ?? undefined,
+    }),
+  ]);
 
   return (
     <div className="mx-auto max-w-[1520px] px-3 sm:px-5 py-4">

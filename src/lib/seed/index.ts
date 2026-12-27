@@ -13,6 +13,8 @@ import { SEED_MOCK_QUESTIONS_APCS_A } from "./q-mock-apcs-a";
 import { SEED_MOCK_QUESTIONS_APCS_B } from "./q-mock-apcs-b";
 import { SEED_OJ_PROBLEMS } from "./oj-problems";
 
+export const SEED_SCHEMA_VERSION = "2026-12-27-v4";
+
 function createPasswordHash(password: string): string {
   const salt = randomBytes(16).toString("hex");
   const derived = scryptSync(password, salt, 64).toString("hex");

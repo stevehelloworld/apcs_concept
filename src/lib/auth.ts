@@ -1,4 +1,5 @@
 import { createHash, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
+import { cache } from "react";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { getDb, toPlain } from "./db";
@@ -63,7 +64,7 @@ export async function destroyCurrentSession(): Promise<void> {
   cookieStore.delete(SESSION_COOKIE_NAME);
 }
 
-export async function getCurrentUser(): Promise<AuthUser | null> {
+export const getCurrentUser = cache(async (): Promise<AuthUser | null> => {
   const cookieStore = await cookies();
   const rawToken = cookieStore.get(SESSION_COOKIE_NAME)?.value;
   if (!rawToken) return null;
@@ -93,7 +94,7 @@ export async function getCurrentUser(): Promise<AuthUser | null> {
     role: plain.role as UserRole,
     created_at: String(plain.created_at),
   };
-}
+});
 
 export async function requireAuth(): Promise<
   { ok: true; user: AuthUser } | { ok: false; response: NextResponse }

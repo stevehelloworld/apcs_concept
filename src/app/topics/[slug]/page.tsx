@@ -19,12 +19,14 @@ export default async function TopicDetailPage({
 }) {
   const [{ slug }, sp] = await Promise.all([params, searchParams]);
   const user = await getCurrentUser();
-  const data = await getTopicBySlugForUser(slug, user);
+  const [data, allTopics] = await Promise.all([
+    getTopicBySlugForUser(slug, user),
+    listPublishedTopics(user),
+  ]);
   if (!data) {
     notFound();
   }
 
-  const allTopics = await listPublishedTopics(user);
   const currentIdx = allTopics.findIndex((t) => t.slug === slug);
 
   const { topic, questions } = data;

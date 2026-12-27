@@ -6,8 +6,10 @@ export const dynamic = "force-dynamic";
 
 export default async function TopicsDirectoryPage() {
   const user = await getCurrentUser();
-  const topics = await listPublishedTopics(user);
-  const allQuestions = await queryVisibleQuestions(user, {});
+  const [topics, allQuestions] = await Promise.all([
+    listPublishedTopics(user),
+    queryVisibleQuestions(user, {}),
+  ]);
 
   return (
     <div className="mx-auto max-w-[1320px] px-4 py-6 sm:px-6 lg:py-8">

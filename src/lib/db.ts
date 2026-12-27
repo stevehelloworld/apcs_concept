@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { createClient } from "@libsql/client/web";
 import { neon, types as pgTypes } from "@neondatabase/serverless";
-import { seedDatabaseIfEmpty } from "./seed";
+import { seedDatabaseIfEmpty, SEED_SCHEMA_VERSION } from "./seed";
 import type {
   CoreConcept,
   OptionItem,
@@ -207,6 +207,10 @@ const SQLITE_SCHEMA_STATEMENTS: string[] = [
     diagnosis_md TEXT NOT NULL,
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
   )`,
+  `CREATE TABLE IF NOT EXISTS app_meta (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+  )`,
   `CREATE INDEX IF NOT EXISTS idx_sessions_token ON sessions(token_hash)`,
   `CREATE INDEX IF NOT EXISTS idx_class_members_student ON class_members(student_id)`,
   `CREATE INDEX IF NOT EXISTS idx_questions_topic ON questions(topic_id)`,
@@ -390,6 +394,10 @@ const POSTGRES_SCHEMA_STATEMENTS: string[] = [
     model TEXT NOT NULL DEFAULT '',
     diagnosis_md TEXT NOT NULL,
     created_at TEXT NOT NULL DEFAULT (${PG_NOW_EXPR})
+  )`,
+  `CREATE TABLE IF NOT EXISTS app_meta (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL
   )`,
   `CREATE INDEX IF NOT EXISTS idx_sessions_token ON sessions(token_hash)`,
   `CREATE INDEX IF NOT EXISTS idx_class_members_student ON class_members(student_id)`,
@@ -718,21 +726,42 @@ export async function getDb(): Promise<DbClient> {
         client = createLocalSqliteClient(dbPath, "local-sqlite");
       }
 
-      await client.execBatch(schemaStatements);
-      if (client.storageMode === "neon-postgres") {
-        await client.run(
-          "ALTER TABLE oj_problems ADD COLUMN IF NOT EXISTS exam_ym TEXT NOT NULL DEFAULT ''"
+      let schemaUpToDate = false;
+      try {
+        const meta = await client.queryOne<{ value: string }>(
+          "SELECT value FROM app_meta WHERE key = 'seed_schema_version'"
         );
-      } else {
-        try {
-          await client.run(
-            "ALTER TABLE oj_problems ADD COLUMN exam_ym TEXT NOT NULL DEFAULT ''"
-          );
-        } catch {
-          // Column already exists
+        if (meta?.value === SEED_SCHEMA_VERSION) {
+          schemaUpToDate = true;
         }
+      } catch {
+        // First run before app_meta exists; fall through to full initialization
       }
-      await seedDatabaseIfEmpty(client);
+
+      if (!schemaUpToDate) {
+        await client.execBatch(schemaStatements);
+        if (client.storageMode === "neon-postgres") {
+          await client.run(
+            "ALTER TABLE oj_problems ADD COLUMN IF NOT EXISTS exam_ym TEXT NOT NULL DEFAULT ''"
+          );
+        } else {
+          try {
+            await client.run(
+              "ALTER TABLE oj_problems ADD COLUMN exam_ym TEXT NOT NULL DEFAULT ''"
+            );
+          } catch {
+            // Column already exists
+          }
+        }
+        await seedDatabaseIfEmpty(client);
+        await client.execBatch([
+          {
+            sql: `INSERT INTO app_meta (key, value) VALUES (?, ?)
+                  ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
+            args: ["seed_schema_version", SEED_SCHEMA_VERSION],
+          },
+        ]);
+      }
 
       globalThis.__apcsDbClient = client;
       return client;
