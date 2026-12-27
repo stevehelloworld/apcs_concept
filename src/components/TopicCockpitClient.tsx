@@ -25,6 +25,7 @@ import { buildControlFlowScenes } from "./concept-film/scenes/ControlFlowFilm";
 import { buildFunctionsRecursionScenes } from "./concept-film/scenes/FunctionsRecursionFilm";
 import { buildListsGridScenes } from "./concept-film/scenes/ListsGridFilm";
 import { buildLoopsRangeScenes } from "./concept-film/scenes/LoopsRangeFilm";
+import { ControlFlowPrimmStudio } from "./primm/ControlFlowPrimmStudio";
 import { PracticeQuestionCard } from "./PracticeQuestionCard";
 
 export type CockpitStage = "concepts" | "trace" | "lab" | "practice";
@@ -117,7 +118,30 @@ export function TopicCockpitClient({
       : 0;
   const activePracticeQ = filteredQuestions[safePracticeIdx] ?? null;
 
+  function handleJumpToRef(officialRef: string) {
+    const targetUpper = officialRef.trim().toUpperCase();
+    const foundIdx = questions.findIndex(
+      (q) => (q.official_ref ?? "").toUpperCase() === targetUpper
+    );
+    setPracticeSource("all");
+    setPracticeIdx(foundIdx >= 0 ? foundIdx : 0);
+    setViewMode("practice");
+  }
+
+  const isPrimmPilot = topic.slug === "control-flow";
+
   if (viewMode === "film") {
+    if (isPrimmPilot) {
+      return (
+        <ControlFlowPrimmStudio
+          questionCount={questions.length}
+          onOpenPractice={() => setViewMode("practice")}
+          onJumpToRef={handleJumpToRef}
+          nextTopicHref={nextTopic ? `/topics/${nextTopic.slug}` : null}
+          nextTopicTitle={nextTopic ? nextTopic.title : null}
+        />
+      );
+    }
     return (
       <ConceptFilmPlayer
         topicTitle={topic.title}
@@ -146,7 +170,7 @@ export function TopicCockpitClient({
             >
               <ArrowLeft className="h-3.5 w-3.5" strokeWidth={2.2} />
               <Film className="h-3.5 w-3.5 text-[#14B8C4]" strokeWidth={2} />
-              <span>回到互動教學影片</span>
+              <span>{isPrimmPilot ? "回到 PRIMM 互動課" : "回到互動教學影片"}</span>
             </button>
             <span
               data-on-light-accent={
@@ -265,7 +289,7 @@ export function TopicCockpitClient({
           className="rail-btn inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs sm:text-sm font-bold"
         >
           <ArrowLeft className="h-3.5 w-3.5" strokeWidth={2.2} />
-          <span>回到互動教學影片</span>
+          <span>{isPrimmPilot ? "回到 PRIMM 互動課" : "回到互動教學影片"}</span>
         </button>
 
         {nextTopic ? (

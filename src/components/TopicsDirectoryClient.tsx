@@ -167,10 +167,16 @@ export function TopicsDirectoryClient({
                       <h2 className="text-lg font-black text-white truncate">
                         {t.title}
                       </h2>
-                      {filmMeta && (
-                        <span className="rounded border border-white/20 bg-white/10 px-2 py-0.5 font-code text-[11px] font-bold text-[#F2ECE1] shrink-0">
-                          {filmMeta.sceneCount} 幕互動影片
+                      {t.slug === "control-flow" ? (
+                        <span className="rounded border border-[#14B8C4]/50 bg-[#14B8C4]/15 px-2 py-0.5 font-code text-[11px] font-bold text-[#5EEAD4] shrink-0">
+                          PRIMM 實戰互動課 · 4 單元
                         </span>
+                      ) : (
+                        filmMeta && (
+                          <span className="rounded border border-white/20 bg-white/10 px-2 py-0.5 font-code text-[11px] font-bold text-[#F2ECE1] shrink-0">
+                            {filmMeta.sceneCount} 幕互動影片
+                          </span>
+                        )
                       )}
                       <span className="font-code text-xs text-[#7E91B8] tabular-nums shrink-0">
                         {isLoggedIn
@@ -207,7 +213,7 @@ export function TopicsDirectoryClient({
                       className="inline-flex items-center gap-1.5 rounded-[5px] border border-white/25 px-3.5 py-1.5 text-xs font-bold ui-transition hover:opacity-90"
                     >
                       <Play className="h-3.5 w-3.5" strokeWidth={2.2} />
-                      <span>開始放映</span>
+                      <span>{t.slug === "control-flow" ? "進入互動課" : "開始放映"}</span>
                       <ArrowRight className="h-3.5 w-3.5" strokeWidth={2.2} />
                     </Link>
                     <Link
