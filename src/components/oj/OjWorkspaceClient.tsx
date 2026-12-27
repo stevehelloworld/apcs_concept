@@ -30,6 +30,7 @@ import type {
 } from "@/lib/types";
 import { OJ_LANGUAGE_LABELS, OJ_LEVEL_LABELS } from "@/lib/types";
 import { OjCodeEditor } from "./OjCodeEditor";
+import { OjLoadingOverlay } from "./OjLoadingOverlay";
 import { OjVerdictBadge } from "./OjVerdictBadge";
 import { OjSubmissionModal } from "./OjSubmissionModal";
 
@@ -944,6 +945,25 @@ export function OjWorkspaceClient({
       <OjSubmissionModal
         submissionId={selectedSubId}
         onClose={() => setSelectedSubId(null)}
+      />
+
+      <OjLoadingOverlay
+        open={running || submitting}
+        title={submitting ? "正在交卷評分（公開 + 隱藏測資）" : "正在執行程式碼"}
+        badge={`${OJ_LANGUAGE_LABELS[language]} · ${
+          runnerMode === "vercel-sandbox" ? "Vercel Sandbox" : "本機沙盒"
+        }`}
+        stages={[
+          { afterSec: 0, text: "正在連線隔離判題沙盒，請勿關閉視窗…" },
+          { afterSec: 2, text: "正在編譯並逐筆執行測資…" },
+          {
+            afterSec: 6,
+            text:
+              language === "cpp" && runnerMode === "vercel-sandbox"
+                ? "C++ 沙盒環境首次暖機中（約需 10–20 秒），系統正常運作中…"
+                : "多組測資隔離判題中，即將完成，請稍候…",
+          },
+        ]}
       />
     </div>
   );

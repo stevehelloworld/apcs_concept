@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Check, Clock, Copy, Cpu, Loader2, RefreshCw, Sparkles, X } from "lucide-react";
 import type { OjSubmissionDetail } from "@/lib/types";
 import { OJ_LANGUAGE_LABELS } from "@/lib/types";
+import { OjLoadingOverlay } from "./OjLoadingOverlay";
 import { OjVerdictBadge } from "./OjVerdictBadge";
 
 interface AiDiagnosisView {
@@ -273,9 +274,20 @@ export function OjSubmissionModal({
       onClick={onClose}
     >
       <div
-        className="rail-frame max-h-[90vh] w-full max-w-4xl overflow-hidden flex flex-col"
+        className="relative rail-frame max-h-[90vh] w-full max-w-4xl overflow-hidden flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
+        <OjLoadingOverlay
+          scoped
+          open={aiLoading}
+          title="AI 正在分析學生程式碼"
+          badge="教師專用 AI 診斷"
+          stages={[
+            { afterSec: 0, text: "正在整理題目敘述、行號程式碼與失敗測資…" },
+            { afterSec: 2.5, text: "AI 正在診斷錯誤原因並規劃完成步驟…" },
+            { afterSec: 7, text: "正在產生繁體中文解析、破題清單與課堂引導建議，即將完成…" },
+          ]}
+        />
         <div className="flex items-center justify-between gap-3 border-b border-white/20 px-4 py-3">
           <div className="flex flex-wrap items-center gap-2 min-w-0">
             <span className="font-code text-xs font-bold text-[#7AA4FF]">
@@ -514,7 +526,7 @@ export function OjSubmissionModal({
 
                   {!aiDiag && !aiLoading && !aiError && (
                     <p className="text-[11px] text-[#B8C5E0]">
-                      點擊右側「{detail.verdict === "AC" ? "AI 程式碼點評" : "AI 分析錯誤"}」，系統將自動比對題敘、行號與失敗測資，產出繁體中文錯誤分析與課堂引導問句。
+                      點擊右側「{detail.verdict === "AC" ? "AI 程式碼點評" : "AI 分析錯誤"}」，系統將自動比對題敘、行號與失敗測資，產出繁體中文錯誤分析、還需完成的步驟清單與課堂引導問句。
                     </p>
                   )}
 

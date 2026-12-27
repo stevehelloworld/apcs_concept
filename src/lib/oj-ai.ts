@@ -345,16 +345,18 @@ export function buildOjDiagnosisMessages(ctx: OjDiagnosisContext): {
         "給老師 1 句可在課堂追問的延伸問題。",
       ].join("\n")
     : [
-        "你是一位擅長 APCS（大學程式設計先修檢測）的資訊教師助教，協助老師快速看懂學生程式碼到底錯在哪。",
-        "請用**繁體中文**、口吻務實且精準，嚴格依照以下 4 個小節輸出（不要客套、不要廢話）：",
+        "你是一位擅長 APCS（大學程式設計先修檢測）的資訊教師助教，協助老師快速看懂學生程式碼錯在哪、以及學生距離 AC 還差哪些步驟。",
+        "請用**繁體中文**、口吻務實且精準，嚴格依照以下 5 個小節輸出（不要客套、不要廢話）：",
         "### 錯誤總結",
-        "用 1–2 句直指最核心的錯誤原因。",
+        "用 1–2 句直指目前完成度與最核心的錯誤原因。",
         "### 具體錯誤與行號",
-        "以條列逐一指出錯誤的**行號**、原本寫錯的邏輯/語法，以及它會在哪種測資或邊界條件失敗（有反例可直接舉出）。",
+        "以條列逐一指出錯誤的**行號**、原本寫錯的邏輯/語法，以及它會在哪種測資或邊界條件失敗（有反例可直接舉出）。若學生已寫的部分沒有語法或邏輯錯誤只是尚未寫完，請明確寫「目前寫出的部分沒有語法錯誤，主要是尚未完成後續邏輯」。",
+        "### 還需要完成哪些步驟才能 AC",
+        "從學生「目前的程式碼」出發：先用 1 句肯定他**已經做對**的部分，再用編號步驟 `1. 2. 3.` 條列他還缺哪些功能、輸入處理、演算法邏輯或邊界條件處理，照著做就能拿到 100 分。",
         "### 課堂引導提示",
         "提供 1–2 句「不直接給完整程式碼答案」的引導問句，方便老師上課直接問學生。",
-        "### 修正方向與關鍵程式碼",
-        "提供精簡的修正程式碼片段，清楚標註改了什麼。",
+        "### 修正與補完關鍵程式碼",
+        "提供精簡的修正或補完程式碼片段，清楚標註改了或補了什麼。",
       ].join("\n");
 
   const sampleText = ctx.samples
@@ -438,11 +440,11 @@ async function callGemini(
     const res = await fetch(url, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      signal: AbortSignal.timeout(25_000),
+      signal: AbortSignal.timeout(35_000),
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: system }] },
         contents: [{ role: "user", parts: [{ text: user }] }],
-        generationConfig: { temperature: 0.2, maxOutputTokens: 1400 },
+        generationConfig: { temperature: 0.2, maxOutputTokens: 2000 },
       }),
     });
     if (!res.ok) {
@@ -491,11 +493,11 @@ async function callOpenAiCompat(opts: {
         Authorization: `Bearer ${opts.token}`,
         ...(opts.extraHeaders ?? {}),
       },
-      signal: AbortSignal.timeout(25_000),
+      signal: AbortSignal.timeout(35_000),
       body: JSON.stringify({
         model: opts.model,
         temperature: 0.2,
-        max_tokens: 1400,
+        max_tokens: 2000,
         messages: [
           { role: "system", content: opts.system },
           { role: "user", content: opts.user },

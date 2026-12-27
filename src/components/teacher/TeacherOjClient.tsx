@@ -33,6 +33,7 @@ import type {
   OjVerdict,
 } from "@/lib/types";
 import { OJ_LANGUAGE_LABELS, OJ_LEVEL_LABELS } from "@/lib/types";
+import { OjLoadingOverlay } from "../oj/OjLoadingOverlay";
 import { OjVerdictBadge } from "../oj/OjVerdictBadge";
 import { OjSubmissionModal, formatTaipeiTime } from "../oj/OjSubmissionModal";
 
@@ -1868,6 +1869,16 @@ export function TeacherOjClient({
           openAiSettings();
         }}
         onClose={() => setActiveSub(null)}
+      />
+
+      <OjLoadingOverlay
+        open={loadingCellSub}
+        title="正在讀取學生程式碼與判題明細"
+        badge="教師監看"
+        stages={[
+          { afterSec: 0, text: "正在從資料庫載入該生最新提交紀錄…" },
+          { afterSec: 3, text: "正在整理測資結果與行號程式碼，請稍候…" },
+        ]}
       />
     </div>
   );

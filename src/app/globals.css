@@ -562,12 +562,28 @@ html[data-scale="large"] [data-scale-toggle="true"] * {
   color: #FFFFFF;
 }
 
+@keyframes oj-loading-slide {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(260%);
+  }
+}
+
+.oj-loading-bar {
+  width: 38%;
+  animation: oj-loading-slide 1.25s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .rail-btn,
   .rail-btn-primary,
   .rail-btn-green,
   .rail-btn-cobalt,
-  .ui-transition {
+  .ui-transition,
+  .oj-loading-bar {
     transition: none;
+    animation: none;
   }
 }
