@@ -16,31 +16,56 @@ import { QUESTION_TYPE_LABELS } from "./types";
 
 export async function listPublishedTopics(user?: AuthUser | null): Promise<TopicSummary[]> {
   const db = await getDb();
-  const topicRows = await db.queryAll<Record<string, unknown>>(
-    "SELECT * FROM topics WHERE is_published = 1 ORDER BY sort_order ASC, id ASC"
-  );
 
-  let studentClassIds: number[] = [];
-  if (user?.role === "student") {
-    const clsRows = await db.queryAll<{ class_id: number }>(
-      "SELECT class_id FROM class_members WHERE student_id = ?",
-      [user.id]
-    );
-    studentClassIds = clsRows.map((r) => Number(r.class_id));
-  }
-
-  const summaries: TopicSummary[] = [];
-  for (const raw of topicRows) {
-    const topic = hydrateTopic(raw);
-    const allTopicQs = await db.queryAll<{
+  const [topicRows, allQs, clsRows, attemptRows] = await Promise.all([
+    db.queryAll<Record<string, unknown>>(
+      "SELECT * FROM topics WHERE is_published = 1 ORDER BY sort_order ASC, id ASC"
+    ),
+    db.queryAll<{
       id: number;
+      topic_id: number;
       official_ref: string | null;
       question_type: QuestionType;
       class_id: number | null;
     }>(
-      "SELECT id, official_ref, question_type, class_id FROM questions WHERE topic_id = ? AND is_published = 1",
-      [topic.id]
-    );
+      "SELECT id, topic_id, official_ref, question_type, class_id FROM questions WHERE is_published = 1"
+    ),
+    user?.role === "student"
+      ? db.queryAll<{ class_id: number }>(
+          "SELECT class_id FROM class_members WHERE student_id = ?",
+          [user.id]
+        )
+      : Promise.resolve([]),
+    user?.role === "student"
+      ? db.queryAll<{ question_id: number; solved: number }>(
+          "SELECT question_id, MAX(is_correct) AS solved FROM attempts WHERE user_id = ? GROUP BY question_id",
+          [user.id]
+        )
+      : Promise.resolve([]),
+  ]);
+
+  const studentClassIds = clsRows.map((r) => Number(r.class_id));
+  const qsByTopic = new Map<number, typeof allQs>();
+  for (const q of allQs) {
+    const tid = Number(q.topic_id);
+    const list = qsByTopic.get(tid);
+    if (list) {
+      list.push(q);
+    } else {
+      qsByTopic.set(tid, [q]);
+    }
+  }
+
+  const attemptMap = new Map<number, boolean>();
+  if (user?.role === "student") {
+    for (const a of attemptRows) {
+      attemptMap.set(Number(a.question_id), Boolean(Number(a.solved)));
+    }
+  }
+
+  return topicRows.map((raw): TopicSummary => {
+    const topic = hydrateTopic(raw);
+    const allTopicQs = qsByTopic.get(topic.id) ?? [];
 
     const qRows = allTopicQs.filter((q) => {
       if (q.class_id === null) return true;
@@ -57,31 +82,28 @@ export async function listPublishedTopics(user?: AuthUser | null): Promise<Topic
     let studentCorrect: number | undefined;
 
     if (user?.role === "student" && qRows.length > 0) {
-      const qIds = qRows.map((q) => Number(q.id));
-      const placeholders = qIds.map(() => "?").join(",");
-      const statRow = await db.queryOne<{ attempted: number; solved: number }>(
-        `SELECT
-          COUNT(DISTINCT question_id) AS attempted,
-          COUNT(DISTINCT CASE WHEN is_correct = 1 THEN question_id END) AS solved
-         FROM attempts
-         WHERE user_id = ? AND question_id IN (${placeholders})`,
-        [user.id, ...qIds]
-      );
-      studentAttempted = Number(statRow?.attempted ?? 0);
-      studentCorrect = Number(statRow?.solved ?? 0);
+      let attempted = 0;
+      let correct = 0;
+      for (const q of qRows) {
+        const solved = attemptMap.get(Number(q.id));
+        if (solved !== undefined) {
+          attempted += 1;
+          if (solved) correct += 1;
+        }
+      }
+      studentAttempted = attempted;
+      studentCorrect = correct;
     }
 
-    summaries.push({
+    return {
       ...topic,
       question_count: qRows.length,
       official_refs: refs,
       question_types: types,
       student_attempted: studentAttempted,
       student_correct: studentCorrect,
-    });
-  }
-
-  return summaries;
+    };
+  });
 }
 
 export async function getTopicBySlugForUser(
@@ -89,10 +111,13 @@ export async function getTopicBySlugForUser(
   user: AuthUser | null
 ): Promise<{ topic: TopicRecord; questions: PublicQuestionRecord[] } | null> {
   const db = await getDb();
-  const row = await db.queryOne<Record<string, unknown>>(
-    "SELECT * FROM topics WHERE slug = ?",
-    [slug]
-  );
+  const [row, questions] = await Promise.all([
+    db.queryOne<Record<string, unknown>>(
+      "SELECT * FROM topics WHERE slug = ?",
+      [slug]
+    ),
+    queryVisibleQuestions(user, { topicSlug: slug }),
+  ]);
   if (!row) return null;
 
   const topic = hydrateTopic(row);
@@ -100,7 +125,6 @@ export async function getTopicBySlugForUser(
     return null;
   }
 
-  const questions = await queryVisibleQuestions(user, { topicSlug: slug });
   return { topic, questions };
 }
 
@@ -119,23 +143,71 @@ export async function queryVisibleQuestions(
   const db = await getDb();
 
   let studentClassIds: number[] = [];
-  if (user?.role === "student") {
-    const clsRows = await db.queryAll<{ class_id: number }>(
-      "SELECT class_id FROM class_members WHERE student_id = ?",
-      [user.id]
-    );
-    studentClassIds = clsRows.map((r) => Number(r.class_id));
-  }
-
   let assignmentQuestionOrder: number[] | null = null;
+  let prefetchedRawRows: Record<string, unknown>[] | null = null;
+  let prefetchedAttempts:
+    | Array<{
+        question_id: number;
+        selected_option: "A" | "B" | "C" | "D";
+        is_correct: number;
+        created_at: string;
+      }>
+    | null = null;
+
+  const buildMainQuery = () => {
+    const clauses: string[] = ["q.is_published = 1", "t.is_published = 1"];
+    const params: (string | number)[] = [];
+
+    if (filters.topicSlug && filters.topicSlug !== "all") {
+      clauses.push("t.slug = ?");
+      params.push(filters.topicSlug);
+    }
+    if (filters.questionType && filters.questionType !== "all") {
+      clauses.push("q.question_type = ?");
+      params.push(filters.questionType);
+    }
+    if (filters.difficulty && filters.difficulty !== "all") {
+      clauses.push("q.difficulty = ?");
+      params.push(filters.difficulty);
+    }
+    if (filters.source === "official") {
+      clauses.push("q.official_ref LIKE '0915-%'");
+    } else if (filters.source === "mock") {
+      clauses.push("q.official_ref LIKE 'SIM-%'");
+    }
+    if (assignmentQuestionOrder) {
+      clauses.push(`q.id IN (${assignmentQuestionOrder.map(() => "?").join(",")})`);
+      params.push(...assignmentQuestionOrder);
+    }
+
+    const sql = `
+      SELECT q.*, t.slug AS topic_slug, t.title AS topic_title, c.name AS class_name, c.teacher_id AS class_teacher_id
+      FROM questions q
+      JOIN topics t ON t.id = q.topic_id
+      LEFT JOIN classes c ON c.id = q.class_id
+      WHERE ${clauses.join(" AND ")}
+      ORDER BY t.sort_order ASC, q.id ASC
+    `;
+    return { sql, params };
+  };
+
   if (filters.assignmentId) {
-    const assignment = await db.queryOne<{
-      id: number;
-      class_id: number;
-      question_ids_json: string;
-      is_published: number;
-      created_by: number;
-    }>("SELECT * FROM assignments WHERE id = ?", [filters.assignmentId]);
+    const [clsRows, assignment] = await Promise.all([
+      user?.role === "student"
+        ? db.queryAll<{ class_id: number }>(
+            "SELECT class_id FROM class_members WHERE student_id = ?",
+            [user.id]
+          )
+        : Promise.resolve([]),
+      db.queryOne<{
+        id: number;
+        class_id: number;
+        question_ids_json: string;
+        is_published: number;
+        created_by: number;
+      }>("SELECT * FROM assignments WHERE id = ?", [filters.assignmentId]),
+    ]);
+    studentClassIds = clsRows.map((r) => Number(r.class_id));
     if (!assignment) return [];
 
     if (user?.role === "student") {
@@ -153,43 +225,43 @@ export async function queryVisibleQuestions(
     }
     assignmentQuestionOrder = parseJsonSafe<number[]>(assignment.question_ids_json, []);
     if (assignmentQuestionOrder.length === 0) return [];
+  } else {
+    const { sql, params } = buildMainQuery();
+    const [clsRows, rawRows, attempts] = await Promise.all([
+      user?.role === "student"
+        ? db.queryAll<{ class_id: number }>(
+            "SELECT class_id FROM class_members WHERE student_id = ?",
+            [user.id]
+          )
+        : Promise.resolve([]),
+      db.queryAll<Record<string, unknown>>(sql, params),
+      user
+        ? db.queryAll<{
+            question_id: number;
+            selected_option: "A" | "B" | "C" | "D";
+            is_correct: number;
+            created_at: string;
+          }>(
+            `SELECT question_id, selected_option, is_correct, created_at
+             FROM attempts
+             WHERE user_id = ?
+             ORDER BY id ASC`,
+            [user.id]
+          )
+        : Promise.resolve([]),
+    ]);
+    studentClassIds = clsRows.map((r) => Number(r.class_id));
+    prefetchedRawRows = rawRows;
+    prefetchedAttempts = attempts;
   }
 
-  const clauses: string[] = ["q.is_published = 1", "t.is_published = 1"];
-  const params: (string | number)[] = [];
-
-  if (filters.topicSlug && filters.topicSlug !== "all") {
-    clauses.push("t.slug = ?");
-    params.push(filters.topicSlug);
+  let rawRows: Record<string, unknown>[];
+  if (prefetchedRawRows !== null) {
+    rawRows = prefetchedRawRows;
+  } else {
+    const { sql, params } = buildMainQuery();
+    rawRows = await db.queryAll<Record<string, unknown>>(sql, params);
   }
-  if (filters.questionType && filters.questionType !== "all") {
-    clauses.push("q.question_type = ?");
-    params.push(filters.questionType);
-  }
-  if (filters.difficulty && filters.difficulty !== "all") {
-    clauses.push("q.difficulty = ?");
-    params.push(filters.difficulty);
-  }
-  if (filters.source === "official") {
-    clauses.push("q.official_ref LIKE '0915-%'");
-  } else if (filters.source === "mock") {
-    clauses.push("q.official_ref LIKE 'SIM-%'");
-  }
-  if (assignmentQuestionOrder) {
-    clauses.push(`q.id IN (${assignmentQuestionOrder.map(() => "?").join(",")})`);
-    params.push(...assignmentQuestionOrder);
-  }
-
-  const sql = `
-    SELECT q.*, t.slug AS topic_slug, t.title AS topic_title, c.name AS class_name, c.teacher_id AS class_teacher_id
-    FROM questions q
-    JOIN topics t ON t.id = q.topic_id
-    LEFT JOIN classes c ON c.id = q.class_id
-    WHERE ${clauses.join(" AND ")}
-    ORDER BY t.sort_order ASC, q.id ASC
-  `;
-
-  const rawRows = await db.queryAll<Record<string, unknown>>(sql, params);
 
   const visibleRows = rawRows.filter((r) => {
     const classId = r.class_id !== null && r.class_id !== undefined ? Number(r.class_id) : null;
@@ -206,18 +278,20 @@ export async function queryVisibleQuestions(
     { selected_option: "A" | "B" | "C" | "D"; is_correct: boolean; created_at: string }
   >();
   if (user) {
-    const attempts = await db.queryAll<{
-      question_id: number;
-      selected_option: "A" | "B" | "C" | "D";
-      is_correct: number;
-      created_at: string;
-    }>(
-      `SELECT question_id, selected_option, is_correct, created_at
-       FROM attempts
-       WHERE user_id = ?
-       ORDER BY id ASC`,
-      [user.id]
-    );
+    const attempts =
+      prefetchedAttempts ??
+      (await db.queryAll<{
+        question_id: number;
+        selected_option: "A" | "B" | "C" | "D";
+        is_correct: number;
+        created_at: string;
+      }>(
+        `SELECT question_id, selected_option, is_correct, created_at
+         FROM attempts
+         WHERE user_id = ?
+         ORDER BY id ASC`,
+        [user.id]
+      ));
     for (const a of attempts) {
       lastAttemptMap.set(Number(a.question_id), {
         selected_option: a.selected_option,

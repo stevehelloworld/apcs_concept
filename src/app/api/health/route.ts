@@ -7,10 +7,12 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   try {
     const db = await getDb();
-    const topicRow = await db.queryOne<{ cnt: number }>("SELECT COUNT(*) AS cnt FROM topics");
-    const questionRow = await db.queryOne<{ cnt: number }>("SELECT COUNT(*) AS cnt FROM questions");
-    const ojRow = await db.queryOne<{ cnt: number }>("SELECT COUNT(*) AS cnt FROM oj_problems");
-    const ojCaseRow = await db.queryOne<{ cnt: number }>("SELECT COUNT(*) AS cnt FROM oj_test_cases");
+    const [topicRow, questionRow, ojRow, ojCaseRow] = await Promise.all([
+      db.queryOne<{ cnt: number }>("SELECT COUNT(*) AS cnt FROM topics"),
+      db.queryOne<{ cnt: number }>("SELECT COUNT(*) AS cnt FROM questions"),
+      db.queryOne<{ cnt: number }>("SELECT COUNT(*) AS cnt FROM oj_problems"),
+      db.queryOne<{ cnt: number }>("SELECT COUNT(*) AS cnt FROM oj_test_cases"),
+    ]);
     return NextResponse.json({
       ok: true,
       storage: db.storageMode,
