@@ -19,7 +19,7 @@ export const OJ_AI_PROVIDERS: OjAiProviderMeta[] = [
     label: "Google Gemini（推薦）",
     envVar: "GEMINI_API_KEY",
     metaKey: "ai_key_gemini",
-    freeTierNote: "支援 AI Studio（AIza…）與 Vertex Express（AQ.…）金鑰，繁體中文與 APCS 程式碼分析品質最佳（gemini-2.5-flash）。",
+    freeTierNote: "免綁卡免費額度，請至 Google AI Studio 取得 AIza 開頭金鑰（AQ. 開頭的 GCP 金鑰需先在 Google Cloud 啟用 Vertex AI API）；繁體中文與 APCS 程式碼分析品質最佳（gemini-2.5-flash）。",
     signupUrl: "https://aistudio.google.com/apikey",
   },
   {
@@ -240,7 +240,7 @@ export async function getTeacherAiConfigStatus(
     tokenHint: cfTok ? maskKey(cfTok) : "",
     signupUrl: "https://dash.cloudflare.com/?to=/:account/ai/workers-ai",
     freeTierNote:
-      "每天 10,000 Neurons 免費（免綁卡），優先使用 qwen3-30b-a3b / deepseek-r1-distill-qwen-32b / llama-3.3-70b。",
+      "每天 10,000 Neurons 免費（免綁卡），優先使用 gpt-oss-120b / deepseek-r1-distill-qwen-32b / llama-3.3-70b。",
   };
 
   const gw = resolveGatewayToken(oidcHeader);
@@ -659,7 +659,7 @@ async function callConfiguredAiProviders(
       cfAccountId
     )}/ai/v1/chat/completions`;
     for (const model of [
-      "@cf/qwen/qwen3-30b-a3b-fp8",
+      "@cf/openai/gpt-oss-120b",
       "@cf/deepseek-ai/deepseek-r1-distill-qwen-32b",
       "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
       "@cf/qwen/qwen2.5-coder-32b-instruct",
@@ -675,7 +675,7 @@ async function callConfiguredAiProviders(
       });
       if (res.ok) return { ...res, failedAttempts: attempts };
       attempts.push(res.message);
-      if (res.status !== 400 && res.status !== 404 && res.status !== 429 && res.status !== 503 && res.status !== 502) {
+      if (res.status === 401 || res.status === 403) {
         break;
       }
     }
@@ -741,7 +741,7 @@ export async function testTeacherAiConnection(
     oidcHeader,
     "請只回覆 OK，不要加任何說明。",
     [{ role: "user", content: "1+1=?" }],
-    { maxTokens: 64, disableThinking: true }
+    { maxTokens: 512, disableThinking: true }
   );
   if (!res.ok) {
     return {
