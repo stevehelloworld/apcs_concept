@@ -576,13 +576,106 @@ html[data-scale="large"] [data-scale-toggle="true"] * {
   animation: oj-loading-slide 1.25s cubic-bezier(0.4, 0, 0.2, 1) infinite;
 }
 
+/* Interactive Teaching Film — warm paper & ink aesthetic */
+.font-film-serif {
+  font-family: "Noto Serif TC", "Songti TC", "PMingLiU", Georgia, serif;
+}
+
+.film-paper,
+html[data-theme="bright"] .film-paper {
+  background-color: #FAF7F2;
+  color: #1C1917;
+}
+
+.film-paper .film-ink {
+  color: #1C1917;
+}
+
+.film-paper .film-muted {
+  color: #57534E;
+}
+
+.film-paper .film-brick {
+  color: #B43B2B;
+}
+
+.film-paper .film-forest {
+  color: #1E5F4B;
+}
+
+input[type="range"].film-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(28, 25, 23, 0.16);
+  cursor: pointer;
+}
+
+input[type="range"].film-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  background: #FAF7F2;
+  border: 3px solid #B43B2B;
+  box-shadow: 0 1px 4px rgba(28, 25, 23, 0.22);
+  transition: transform 120ms ease;
+}
+
+input[type="range"].film-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.1);
+}
+
+input[type="range"].film-slider::-moz-range-thumb {
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  background: #FAF7F2;
+  border: 3px solid #B43B2B;
+  box-shadow: 0 1px 4px rgba(28, 25, 23, 0.22);
+}
+
+@keyframes film-scene-enter {
+  0% {
+    opacity: 0;
+    transform: translateY(10px) scale(0.992);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.film-enter {
+  animation: film-scene-enter 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes film-pop-in {
+  0% {
+    opacity: 0;
+    transform: scale(0.88);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.film-pop {
+  animation: film-pop-in 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .rail-btn,
   .rail-btn-primary,
   .rail-btn-green,
   .rail-btn-cobalt,
   .ui-transition,
-  .oj-loading-bar {
+  .oj-loading-bar,
+  .film-enter,
+  .film-pop {
     transition: none;
     animation: none;
   }

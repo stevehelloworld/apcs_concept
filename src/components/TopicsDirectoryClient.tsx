@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { ArrowRight, Cpu, Terminal } from "lucide-react";
+import { ArrowRight, Play, Terminal } from "lucide-react";
+import { TOPIC_FILM_META } from "@/components/concept-film/film-types";
 import { TOPIC_SYLLABUS_TAGS } from "@/lib/concept-lessons";
 import { getTopicTheme, QUESTION_TYPE_PAD_CODES } from "@/lib/topic-theme";
 import type { PublicQuestionRecord, QuestionType, TopicSummary } from "@/lib/types";
@@ -139,6 +140,7 @@ export function TopicsDirectoryClient({
             const theme = getTopicTheme(t.slug, idx);
             const topicQs = filteredQuestions.filter((q) => q.topic_id === t.id);
             const syllabusTags = TOPIC_SYLLABUS_TAGS[t.slug] ?? [];
+            const filmMeta = TOPIC_FILM_META[t.slug];
             const solvedCount = topicQs.filter(
               (q) => q.user_last_attempt?.is_correct
             ).length;
@@ -147,7 +149,7 @@ export function TopicsDirectoryClient({
               <section
                 key={t.id}
                 id={`mod-${t.slug}`}
-                className="rail-frame p-4 sm:p-5 space-y-4"
+                className="rail-frame p-3.5 sm:p-5 space-y-4 overflow-hidden min-w-0"
               >
                 {/* Line Header Bar */}
                 <div className="flex flex-wrap items-center justify-between gap-3">
@@ -165,12 +167,22 @@ export function TopicsDirectoryClient({
                       <h2 className="text-lg font-black text-white truncate">
                         {t.title}
                       </h2>
+                      {filmMeta && (
+                        <span className="rounded border border-white/20 bg-white/10 px-2 py-0.5 font-code text-[11px] font-bold text-[#F2ECE1] shrink-0">
+                          {filmMeta.sceneCount} 幕互動影片
+                        </span>
+                      )}
                       <span className="font-code text-xs text-[#7E91B8] tabular-nums shrink-0">
                         {isLoggedIn
                           ? `${solvedCount}/${topicQs.length} 過關`
                           : `${topicQs.length} 站`}
                       </span>
                     </div>
+                    {filmMeta && (
+                      <p className="text-sm font-medium text-[#D6DFF2]">
+                        {filmMeta.takeaway}
+                      </p>
+                    )}
                     {syllabusTags.length > 0 && (
                       <div className="flex flex-wrap items-center gap-1.5">
                         {syllabusTags.map((tag) => (
@@ -192,19 +204,17 @@ export function TopicsDirectoryClient({
                         backgroundColor: theme.buttonBg,
                         color: theme.buttonText,
                       }}
-                      className="inline-flex items-center gap-1.5 rounded-[5px] border border-white/25 px-3 py-1.5 text-xs font-bold ui-transition hover:opacity-90"
+                      className="inline-flex items-center gap-1.5 rounded-[5px] border border-white/25 px-3.5 py-1.5 text-xs font-bold ui-transition hover:opacity-90"
                     >
-                      <Cpu className="h-3.5 w-3.5" strokeWidth={2} />
-                      <span>互動實驗室</span>
+                      <Play className="h-3.5 w-3.5" strokeWidth={2.2} />
+                      <span>開始放映</span>
+                      <ArrowRight className="h-3.5 w-3.5" strokeWidth={2.2} />
                     </Link>
                     <Link
-                      href={`/practice?topic=${t.slug}${
-                        sourceFilter !== "all" ? `&source=${sourceFilter}` : ""
-                      }`}
+                      href={`/topics/${t.slug}?stage=practice`}
                       className="rail-btn inline-flex items-center gap-1 px-3 py-1.5 text-xs font-bold"
                     >
-                      <span>刷題</span>
-                      <ArrowRight className="h-3.5 w-3.5" strokeWidth={2} />
+                      <span>直接做題</span>
                     </Link>
                   </div>
                 </div>
@@ -216,7 +226,7 @@ export function TopicsDirectoryClient({
                     style={{ backgroundColor: theme.hex }}
                   />
 
-                  <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
                     {topicQs.map((q) => {
                       const att = q.user_last_attempt;
                       const isSim = q.official_ref?.startsWith("SIM-");
@@ -230,9 +240,9 @@ export function TopicsDirectoryClient({
                         <Link
                           key={q.id}
                           href={`/practice?topic=${t.slug}&qid=${q.id}`}
-                          className="rail-well group flex items-center justify-between gap-2.5 px-3 py-2.5 hover:border-white/50 ui-transition"
+                          className="rail-well group flex min-w-0 max-w-full overflow-hidden items-center justify-between gap-2.5 px-3 py-2.5 hover:border-white/50 ui-transition"
                         >
-                          <div className="flex items-center gap-2.5 min-w-0">
+                          <div className="flex items-center gap-2.5 min-w-0 flex-1">
                             <span
                               className="h-3 w-3 rounded-full shrink-0 border-2"
                               style={{
@@ -240,8 +250,8 @@ export function TopicsDirectoryClient({
                                 borderColor: att ? "#FFFFFF" : theme.hex,
                               }}
                             />
-                            <div className="min-w-0">
-                              <div className="flex items-center gap-1.5 font-code text-[11px] text-[#7E91B8]">
+                            <div className="min-w-0 flex-1">
+                              <div className="flex flex-wrap items-center gap-1 font-code text-[11px] text-[#7E91B8]">
                                 <span
                                   className={
                                     isSim
@@ -279,7 +289,7 @@ export function TopicsDirectoryClient({
           {allTypes.map((qt) => {
             const typeQs = filteredQuestions.filter((q) => q.question_type === qt);
             return (
-              <section key={qt} className="rail-frame p-4 sm:p-5 space-y-3">
+              <section key={qt} className="rail-frame p-3.5 sm:p-5 space-y-3 overflow-hidden min-w-0">
                 <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/15 pb-3">
                   <div className="flex items-center gap-2.5">
                     <span className="rounded bg-white px-2 py-0.5 font-display text-xs font-extrabold text-[#0B1230]">
@@ -309,7 +319,7 @@ export function TopicsDirectoryClient({
                     此來源分類目前無對應題目。
                   </p>
                 ) : (
-                  <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
                     {typeQs.map((q) => {
                       const topicTheme = getTopicTheme(q.topic_slug);
                       const att = q.user_last_attempt;
@@ -324,9 +334,9 @@ export function TopicsDirectoryClient({
                         <Link
                           key={q.id}
                           href={`/practice?type=${qt}&qid=${q.id}`}
-                          className="rail-well group flex items-center justify-between gap-2.5 px-3 py-2.5 hover:border-white/50 ui-transition"
+                          className="rail-well group flex min-w-0 max-w-full overflow-hidden items-center justify-between gap-2.5 px-3 py-2.5 hover:border-white/50 ui-transition"
                         >
-                          <div className="flex items-center gap-2.5 min-w-0">
+                          <div className="flex items-center gap-2.5 min-w-0 flex-1">
                             <span
                               className="h-3 w-3 rounded-full shrink-0 border-2"
                               style={{
@@ -334,8 +344,8 @@ export function TopicsDirectoryClient({
                                 borderColor: att ? "#FFFFFF" : topicTheme.hex,
                               }}
                             />
-                            <div className="min-w-0">
-                              <div className="flex items-center gap-1.5 font-code text-[11px] text-[#7E91B8]">
+                            <div className="min-w-0 flex-1">
+                              <div className="flex flex-wrap items-center gap-1 font-code text-[11px] text-[#7E91B8]">
                                 <span
                                   className={
                                     isSim

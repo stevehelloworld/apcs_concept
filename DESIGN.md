@@ -48,6 +48,11 @@ typography:
     fontWeight: 800
     lineHeight: 1.06
     letterSpacing: "0.04em"
+  film-serif:
+    fontFamily: "Noto Serif TC, Georgia, serif"
+    fontSize: "clamp(1.25rem, 2.2vw, 2.25rem)"
+    fontWeight: 900
+    lineHeight: 1.3
   title:
     fontFamily: "Noto Sans TC, -apple-system, BlinkMacSystemFont, sans-serif"
     fontSize: "1.125rem"
