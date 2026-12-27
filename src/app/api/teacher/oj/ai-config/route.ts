@@ -5,6 +5,7 @@ import {
   getTeacherAiConfigStatus,
   saveTeacherAiKey,
   saveTeacherCloudflareConfig,
+  testTeacherAiConnection,
   type OjAiProviderKey,
 } from "@/lib/oj-ai";
 
@@ -37,16 +38,24 @@ export async function POST(req: Request) {
 
   try {
     const body = (await req.json().catch(() => ({}))) as {
+      action?: string;
       provider?: string;
       apiKey?: string;
       apiToken?: string;
       accountId?: string;
       clear?: boolean;
     };
+    const db = await getDb();
+    if (body.action === "test") {
+      const result = await testTeacherAiConnection(
+        db,
+        req.headers.get("x-vercel-oidc-token")
+      );
+      return NextResponse.json(result, { status: result.ok ? 200 : 502 });
+    }
     if (!isValidProvider(body.provider)) {
       return NextResponse.json({ error: "不支援的 AI 服務商。" }, { status: 400 });
     }
-    const db = await getDb();
     const saved =
       body.provider === "cloudflare"
         ? await saveTeacherCloudflareConfig(

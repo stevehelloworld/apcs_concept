@@ -19,7 +19,7 @@ export const OJ_AI_PROVIDERS: OjAiProviderMeta[] = [
     label: "Google Gemini（推薦）",
     envVar: "GEMINI_API_KEY",
     metaKey: "ai_key_gemini",
-    freeTierNote: "免綁卡免費額度，繁體中文與 APCS 程式碼分析品質最佳（gemini-2.5-flash）。",
+    freeTierNote: "支援 AI Studio（AIza…）與 Vertex Express（AQ.…）金鑰，繁體中文與 APCS 程式碼分析品質最佳（gemini-2.5-flash）。",
     signupUrl: "https://aistudio.google.com/apikey",
   },
   {
@@ -240,7 +240,7 @@ export async function getTeacherAiConfigStatus(
     tokenHint: cfTok ? maskKey(cfTok) : "",
     signupUrl: "https://dash.cloudflare.com/?to=/:account/ai/workers-ai",
     freeTierNote:
-      "每天 10,000 Neurons 免費（免綁卡），使用 qwen2.5-coder-32b-instruct 與 llama-3.3-70b-instruct。",
+      "每天 10,000 Neurons 免費（免綁卡），優先使用 qwen3-30b-a3b / deepseek-r1-distill-qwen-32b / llama-3.3-70b。",
   };
 
   const gw = resolveGatewayToken(oidcHeader);
@@ -360,26 +360,36 @@ export function buildOjDiagnosisMessages(ctx: OjDiagnosisContext): {
         "給老師 1 句可在課堂追問的延伸問題。",
       ].join("\n")
     : [
-        "你是一位擅長 APCS（大學程式設計先修檢測）的資訊教師助教，協助老師快速看懂學生程式碼錯在哪、以及學生距離 AC 還差哪些步驟。",
+        "你是一位擅長 APCS（大學程式設計先修檢測）的資訊教師助教，協助老師精準診斷學生程式碼到底錯在哪、以及學生距離 AC 還差哪些步驟。",
+        "請先完整讀完題目敘述、輸入/輸出格式、範例說明，再從**第 1 行到最後一行**逐行檢查學生程式碼，最後才下結論。",
+        "強制檢查清單（每個都要實際核對過）：",
+        "1. **變數遮蔽 / 覆寫**：內層迴圈是否用了和外層參數同名的變數（例如外層讀了扣分 `b`，內層又寫 `b = c[3*d+2]` 把原本的 `b` 蓋掉）。",
+        "2. **遺漏條件 / 多餘條件**：例如只寫 `if move[f] > 0:` 漏掉負數情況，或 `<` / `<=` / `>` / `>=` 寫反。",
+        "3. **縮排與迴圈位置錯誤**：是否把應在整個迴圈結束後才執行的加分、扣分、找最大/最小值、或 `ans = 0` 誤放進迴圈內，導致重複執行或被重置。",
+        "4. **索引越界、型別溢位（C++ `int` vs `long long`）、輸入輸出格式、語法/縮排錯誤**。",
+        "語言鐵律（切勿混淆）：",
+        "- Python 的 `x % n`（當 `n > 0`）結果**永遠在 `0` 到 `n-1` 之間**，絕對不會是負數！且 `s[-0:] + s[:-0] == s` 不會出錯，不要建議多此一舉的 `(x % n + n) % n`。",
+        "- C++ 的 `%` 會保留被除數正負號（負數取餘可能為負）。",
+        "驗證鐵律：**嚴禁捏造假的執行輸出**。請拿第一筆失敗的範例輸入，照著學生程式碼實際手算追蹤一遍，確認你指出的 bug 真的能解釋「學生輸出」為何不同於「預期輸出」，並確認你的修正程式碼照跑後會得到預期輸出。",
         "請用**繁體中文**、口吻務實且精準，嚴格依照以下 5 個小節輸出（不要客套、不要廢話）：",
         "### 錯誤總結",
-        "用 1–2 句直指目前完成度與最核心的錯誤原因。",
+        "用 1–2 句直指目前完成度與**所有**核心錯誤原因。",
         "### 具體錯誤與行號",
-        "以條列逐一指出錯誤的**行號**、原本寫錯的邏輯/語法，以及它會在哪種測資或邊界條件失敗（有反例可直接舉出）。若學生已寫的部分沒有語法或邏輯錯誤只是尚未寫完，請明確寫「目前寫出的部分沒有語法錯誤，主要是尚未完成後續邏輯」。",
+        "以條列逐一指出每個錯誤的**行號**、原本寫錯的程式碼與邏輯，以及它會在哪筆範例或哪種邊界條件出錯。",
         "### 還需要完成哪些步驟才能 AC",
-        "從學生「目前的程式碼」出發：先用 1 句肯定他**已經做對**的部分，再用編號步驟 `1. 2. 3.` 條列他還缺哪些功能、輸入處理、演算法邏輯或邊界條件處理，照著做就能拿到 100 分。",
+        "從學生「目前的程式碼」出發：先用 1 句肯定他**已經做對**的部分，再用編號步驟 `1. 2. 3.` 條列他還需要修改或補完的所有地方。",
         "### 課堂引導提示",
-        "提供 1–2 句「不直接給完整程式碼答案」的引導問句，方便老師上課直接問學生。",
+        "提供 1–2 句「不直接給完整程式碼答案」的口語引導問句，方便老師上課直接問學生。",
         "### 修正與補完關鍵程式碼",
-        "提供精簡的修正或補完程式碼片段，清楚標註改了或補了什麼。",
+        "提供可直接複製執行的精簡修正程式碼。**絕對不要在程式碼區塊裡加行號前綴（例如不要寫 `12: `）**，改用簡短註解說明修改處即可。",
       ].join("\n");
 
   const sampleText = ctx.samples
-    .slice(0, 3)
+    .slice(0, 4)
     .map(
       (s, i) =>
-        `範例 ${i + 1}：\n輸入：\n${truncate(s.input, 300)}\n輸出：\n${truncate(s.output, 200)}${
-          s.explanation ? `\n說明：${truncate(s.explanation, 260)}` : ""
+        `範例 ${i + 1}：\n輸入：\n${truncate(s.input, 500)}\n輸出：\n${truncate(s.output, 300)}${
+          s.explanation ? `\n說明：${truncate(s.explanation, 1200)}` : ""
         }`
     )
     .join("\n\n");
@@ -389,11 +399,14 @@ export function buildOjDiagnosisMessages(ctx: OjDiagnosisContext): {
       `測資 #${c.caseIndex}（子題 ${c.subtaskGroup} · ${c.isSample ? "公開範例" : "隱藏測資"}）：${c.verdict} (${c.runtimeMs}ms)`,
     ];
     if (c.isSample && c.verdict !== "AC" && c.actualPreview !== undefined) {
-      parts.push(`  學生輸出: ${JSON.stringify(truncate(c.actualPreview, 180))}`);
-      parts.push(`  預期輸出: ${JSON.stringify(truncate(c.expectedPreview ?? "", 180))}`);
+      if (c.stdinPreview) {
+        parts.push(`  輸入: ${JSON.stringify(truncate(c.stdinPreview, 300))}`);
+      }
+      parts.push(`  學生輸出: ${JSON.stringify(truncate(c.actualPreview, 240))}`);
+      parts.push(`  預期輸出: ${JSON.stringify(truncate(c.expectedPreview ?? "", 240))}`);
     }
     if (c.stderrPreview) {
-      parts.push(`  stderr: ${truncate(c.stderrPreview, 350)}`);
+      parts.push(`  stderr: ${truncate(c.stderrPreview, 400)}`);
     }
     return parts.join("\n");
   });
@@ -412,12 +425,12 @@ export function buildOjDiagnosisMessages(ctx: OjDiagnosisContext): {
   const user = [
     `## 題目資訊`,
     `- 題號：${ctx.problemCode}${ctx.examYm ? `（${ctx.examYm}）` : ""} ${ctx.problemTitle}`,
-    `- 題目敘述：\n${truncate(ctx.statementMd, 1600)}`,
-    ctx.inputFormat ? `- 輸入格式：\n${truncate(ctx.inputFormat, 800)}` : "",
-    ctx.outputFormat ? `- 輸出格式：\n${truncate(ctx.outputFormat, 400)}` : "",
-    ctx.constraintsText ? `- 限制：\n${truncate(ctx.constraintsText, 400)}` : "",
+    `- 題目敘述：\n${truncate(ctx.statementMd, 3600)}`,
+    ctx.inputFormat ? `- 輸入格式：\n${truncate(ctx.inputFormat, 1200)}` : "",
+    ctx.outputFormat ? `- 輸出格式：\n${truncate(ctx.outputFormat, 800)}` : "",
+    ctx.constraintsText ? `- 限制：\n${truncate(ctx.constraintsText, 800)}` : "",
     sampleText ? `### 範例測資\n${sampleText}` : "",
-    ctx.editorialMd ? `### 官方解法參考（勿整段照抄）\n${truncate(ctx.editorialMd, 700)}` : "",
+    ctx.editorialMd ? `### 官方解法參考（勿整段照抄）\n${truncate(ctx.editorialMd, 1600)}` : "",
     "",
     `## 學生提交資訊`,
     `- 學生：${ctx.studentName || "學生"}`,
@@ -442,19 +455,41 @@ type ProviderCallResult =
   | { ok: true; text: string; provider: string; model: string }
   | { ok: false; status: number; message: string };
 
+function stripReasoningTags(raw: string): string {
+  return raw.replace(/<think>[\s\S]*?<\/think>/gi, "").trim();
+}
+
 async function callGemini(
   apiKey: string,
   model: string,
   system: string,
-  messages: OjAiChatMessage[]
+  messages: OjAiChatMessage[],
+  opts?: { maxOutputTokens?: number; disableThinking?: boolean }
 ): Promise<ProviderCallResult> {
   try {
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
-      model
-    )}:generateContent?key=${encodeURIComponent(apiKey)}`;
+    const isVertexExpress = apiKey.startsWith("AQ.");
+    const url = isVertexExpress
+      ? `https://aiplatform.googleapis.com/v1/publishers/google/models/${encodeURIComponent(
+          model
+        )}:generateContent`
+      : `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+          model
+        )}:generateContent`;
+
+    const generationConfig: Record<string, unknown> = {
+      temperature: 0.15,
+      maxOutputTokens: opts?.maxOutputTokens ?? 4096,
+    };
+    if (!opts?.disableThinking && model === "gemini-2.5-flash") {
+      generationConfig.thinkingConfig = { thinkingBudget: 2048 };
+    }
+
     const res = await fetch(url, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        "x-goog-api-key": apiKey,
+      },
       signal: AbortSignal.timeout(35_000),
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: system }] },
@@ -462,7 +497,7 @@ async function callGemini(
           role: m.role === "assistant" ? "model" : "user",
           parts: [{ text: m.content }],
         })),
-        generationConfig: { temperature: 0.2, maxOutputTokens: 2000 },
+        generationConfig,
       }),
     });
     if (!res.ok) {
@@ -470,21 +505,30 @@ async function callGemini(
       return {
         ok: false,
         status: res.status,
-        message: `Gemini HTTP ${res.status}: ${errText.slice(0, 160)}`,
+        message: `${isVertexExpress ? "Gemini(Vertex)" : "Gemini"} HTTP ${res.status}: ${errText.slice(0, 180)}`,
       };
     }
     const data = (await res.json()) as {
-      candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+      candidates?: Array<{
+        content?: { parts?: Array<{ text?: string; thought?: boolean }> };
+      }>;
     };
-    const text =
-      data.candidates?.[0]?.content?.parts
-        ?.map((p) => p.text ?? "")
+    const parts = data.candidates?.[0]?.content?.parts ?? [];
+    const text = stripReasoningTags(
+      parts
+        .filter((p) => !p.thought)
+        .map((p) => p.text ?? "")
         .join("")
-        .trim() ?? "";
+    );
     if (!text) {
       return { ok: false, status: 502, message: "Gemini 回傳空白內容" };
     }
-    return { ok: true, text, provider: "Google Gemini", model };
+    return {
+      ok: true,
+      text,
+      provider: isVertexExpress ? "Google Gemini (Vertex Express)" : "Google Gemini",
+      model,
+    };
   } catch (err) {
     return {
       ok: false,
@@ -501,6 +545,7 @@ async function callOpenAiCompat(opts: {
   model: string;
   system: string;
   messages: OjAiChatMessage[];
+  maxTokens?: number;
   extraHeaders?: Record<string, string>;
 }): Promise<ProviderCallResult> {
   try {
@@ -514,8 +559,8 @@ async function callOpenAiCompat(opts: {
       signal: AbortSignal.timeout(35_000),
       body: JSON.stringify({
         model: opts.model,
-        temperature: 0.2,
-        max_tokens: 2000,
+        temperature: 0.15,
+        max_tokens: opts.maxTokens ?? 3000,
         messages: [{ role: "system", content: opts.system }, ...opts.messages],
       }),
     });
@@ -524,22 +569,22 @@ async function callOpenAiCompat(opts: {
       return {
         ok: false,
         status: res.status,
-        message: `${opts.providerLabel} HTTP ${res.status}: ${errText.slice(0, 160)}`,
+        message: `${opts.providerLabel} (${opts.model}) HTTP ${res.status}: ${errText.slice(0, 160)}`,
       };
     }
     const data = (await res.json()) as {
       choices?: Array<{ message?: { content?: string } }>;
     };
-    const text = data.choices?.[0]?.message?.content?.trim() ?? "";
+    const text = stripReasoningTags(data.choices?.[0]?.message?.content ?? "");
     if (!text) {
-      return { ok: false, status: 502, message: `${opts.providerLabel} 回傳空白內容` };
+      return { ok: false, status: 502, message: `${opts.providerLabel} (${opts.model}) 回傳空白內容` };
     }
     return { ok: true, text, provider: opts.providerLabel, model: opts.model };
   } catch (err) {
     return {
       ok: false,
       status: 500,
-      message: `${opts.providerLabel} 連線失敗：${err instanceof Error ? err.message : "unknown"}`,
+      message: `${opts.providerLabel} (${opts.model}) 連線失敗：${err instanceof Error ? err.message : "unknown"}`,
     };
   }
 }
@@ -548,10 +593,11 @@ async function callConfiguredAiProviders(
   db: DbClient,
   oidcHeader: string | null | undefined,
   system: string,
-  messages: OjAiChatMessage[]
+  messages: OjAiChatMessage[],
+  opts?: { maxTokens?: number; disableThinking?: boolean }
 ): Promise<
-  | { ok: true; text: string; provider: string; model: string }
-  | { ok: false; error: string; needsSetup: boolean }
+  | { ok: true; text: string; provider: string; model: string; failedAttempts: string[] }
+  | { ok: false; error: string; needsSetup: boolean; failedAttempts: string[] }
 > {
   const dbKeys = await readDbAiKeys(db);
 
@@ -569,8 +615,11 @@ async function callConfiguredAiProviders(
 
   if (geminiKey) {
     for (const model of ["gemini-2.5-flash", "gemini-2.5-flash-lite"]) {
-      const res = await callGemini(geminiKey, model, system, messages);
-      if (res.ok) return res;
+      const res = await callGemini(geminiKey, model, system, messages, {
+        maxOutputTokens: opts?.maxTokens,
+        disableThinking: opts?.disableThinking,
+      });
+      if (res.ok) return { ...res, failedAttempts: attempts };
       attempts.push(res.message);
       if (res.status !== 429 && res.status !== 503 && res.status !== 404) break;
     }
@@ -584,8 +633,9 @@ async function callConfiguredAiProviders(
       model: "llama-3.3-70b-versatile",
       system,
       messages,
+      maxTokens: opts?.maxTokens,
     });
-    if (res.ok) return res;
+    if (res.ok) return { ...res, failedAttempts: attempts };
     attempts.push(res.message);
   }
 
@@ -597,9 +647,10 @@ async function callConfiguredAiProviders(
       model: "openrouter/free",
       system,
       messages,
+      maxTokens: opts?.maxTokens,
       extraHeaders: { "X-Title": "APCS TraceLab OJ Teacher Assistant" },
     });
-    if (res.ok) return res;
+    if (res.ok) return { ...res, failedAttempts: attempts };
     attempts.push(res.message);
   }
 
@@ -608,8 +659,10 @@ async function callConfiguredAiProviders(
       cfAccountId
     )}/ai/v1/chat/completions`;
     for (const model of [
-      "@cf/qwen/qwen2.5-coder-32b-instruct",
+      "@cf/qwen/qwen3-30b-a3b-fp8",
+      "@cf/deepseek-ai/deepseek-r1-distill-qwen-32b",
       "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+      "@cf/qwen/qwen2.5-coder-32b-instruct",
     ]) {
       const res = await callOpenAiCompat({
         url: cfUrl,
@@ -618,10 +671,11 @@ async function callConfiguredAiProviders(
         model,
         system,
         messages,
+        maxTokens: opts?.maxTokens,
       });
-      if (res.ok) return res;
+      if (res.ok) return { ...res, failedAttempts: attempts };
       attempts.push(res.message);
-      if (res.status !== 400 && res.status !== 404 && res.status !== 429 && res.status !== 503) {
+      if (res.status !== 400 && res.status !== 404 && res.status !== 429 && res.status !== 503 && res.status !== 502) {
         break;
       }
     }
@@ -641,8 +695,9 @@ async function callConfiguredAiProviders(
         model,
         system,
         messages,
+        maxTokens: opts?.maxTokens,
       });
-      if (res.ok) return res;
+      if (res.ok) return { ...res, failedAttempts: attempts };
       attempts.push(res.message);
       if (res.status !== 402 && res.status !== 429 && res.status !== 503 && res.status !== 404) {
         break;
@@ -654,6 +709,7 @@ async function callConfiguredAiProviders(
     return {
       ok: false,
       needsSetup: true,
+      failedAttempts: [],
       error: "尚未設定免費 AI API Key。請點擊「設定免費 AI Key」填入 Google Gemini 或 Groq 的免綁卡免費金鑰即可立即啟用。",
     };
   }
@@ -665,9 +721,42 @@ async function callConfiguredAiProviders(
   return {
     ok: false,
     needsSetup: isBillingOrAuth,
+    failedAttempts: attempts,
     error: isBillingOrAuth
       ? "目前的 AI 服務憑證無法使用（可能未驗證免費額度或金鑰無效）。建議點擊「設定免費 AI Key」填入免綁卡的 Google Gemini（AI Studio）或 Groq 免費金鑰。"
       : `AI 分析暫時失敗，請稍後再試。（${truncate(hint, 220)}）`,
+  };
+}
+
+export async function testTeacherAiConnection(
+  db: DbClient,
+  oidcHeader: string | null | undefined
+): Promise<
+  | { ok: true; provider: string; model: string; latencyMs: number; warnings: string[] }
+  | { ok: false; error: string; needsSetup: boolean; warnings: string[] }
+> {
+  const t0 = Date.now();
+  const res = await callConfiguredAiProviders(
+    db,
+    oidcHeader,
+    "請只回覆 OK，不要加任何說明。",
+    [{ role: "user", content: "1+1=?" }],
+    { maxTokens: 64, disableThinking: true }
+  );
+  if (!res.ok) {
+    return {
+      ok: false,
+      error: res.error,
+      needsSetup: res.needsSetup,
+      warnings: res.failedAttempts,
+    };
+  }
+  return {
+    ok: true,
+    provider: res.provider,
+    model: res.model,
+    latencyMs: Date.now() - t0,
+    warnings: res.failedAttempts,
   };
 }
 
@@ -699,7 +788,10 @@ export async function runOjAiFollowup(
     "你是一位擅長 APCS（大學程式設計先修檢測）的資訊教師助教，正在跟老師一對一討論同一份學生提交的程式碼。",
     "前文已提供完整題目敘述、測試結果、失敗測資、含行號的學生程式碼，以及第一輪診斷報告。",
     "請用**繁體中文**、口吻務實精準，直接回答老師的追問（不要重複整份第一輪報告、不要客套）。",
-    "視問題需要直接給出：明確的行號、能戳破錯誤的最小反例測資、口語化課堂引導問句，或精簡可執行的修改程式碼片段。",
+    "如果老師質疑先前的分析錯了，請立刻回到**原始學生程式碼（含行號）與範例輸入**重新逐行手算驗證，絕不護短、也絕不捏造假的執行輸出。",
+    "語言鐵律：Python `x % n`（`n > 0`）永遠在 `0..n-1`，不會是負數；C++ `%` 才會保留被除數正負號。",
+    "檢查重點：變數遮蔽（內層同名變數蓋掉外層參數）、遺漏負數/邊界條件、縮排與迴圈位置錯誤。",
+    "若提供程式碼修正，**絕對不要在程式碼區塊內加行號前綴（例如不要寫 `12: `）**，確保老師可直接複製測試。",
   ].join("\n");
 
   const messages: OjAiChatMessage[] = [{ role: "user", content: initialUserContext }];

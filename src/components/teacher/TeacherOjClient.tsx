@@ -13,6 +13,7 @@ import {
   History,
   KeyRound,
   ListChecks,
+  Loader2,
   Plus,
   RefreshCw,
   RotateCcw,
@@ -180,6 +181,15 @@ export function TeacherOjClient({
   const [aiConfigMsg, setAiConfigMsg] = useState<string | null>(null);
   const [aiConfigErr, setAiConfigErr] = useState<string | null>(null);
   const [aiSavingProvider, setAiSavingProvider] = useState<OjAiProviderKey | null>(null);
+  const [aiTesting, setAiTesting] = useState(false);
+  const [aiTestResult, setAiTestResult] = useState<{
+    ok: boolean;
+    provider?: string;
+    model?: string;
+    latencyMs?: number;
+    warnings?: string[];
+    error?: string;
+  } | null>(null);
 
   const loadAiConfig = useCallback(async () => {
     setAiConfigLoading(true);
@@ -199,8 +209,31 @@ export function TeacherOjClient({
   function openAiSettings() {
     setAiConfigMsg(null);
     setAiConfigErr(null);
+    setAiTestResult(null);
     setAiConfigOpen(true);
     void loadAiConfig();
+  }
+
+  async function handleTestAiConnection() {
+    if (aiTesting) return;
+    setAiTesting(true);
+    setAiTestResult(null);
+    try {
+      const res = await fetch("/api/teacher/oj/ai-config", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "test" }),
+      });
+      const data = await res.json();
+      setAiTestResult(data);
+    } catch (err) {
+      setAiTestResult({
+        ok: false,
+        error: err instanceof Error ? err.message : "測試連線失敗",
+      });
+    } finally {
+      setAiTesting(false);
+    }
   }
 
   async function handleSaveAiKey(provider: "gemini" | "groq" | "openrouter", clear = false) {
@@ -1682,22 +1715,58 @@ export function TeacherOjClient({
             </div>
 
             <div className="p-4 space-y-4 overflow-y-auto text-xs">
-              <div className="rail-well p-3 space-y-1">
-                <div className="font-bold text-[#B8C5E0]">目前狀態</div>
-                {aiConfigLoading ? (
-                  <div className="text-[#7E91B8]">檢查設定中…</div>
-                ) : aiConfig?.ready ? (
-                  <div className="text-[#4ADE80] font-bold">
-                    已就緒：優先使用 {aiConfig.activeProvider}
+              <div className="rail-well p-3 space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="space-y-1">
+                    <div className="font-bold text-[#B8C5E0]">目前狀態</div>
+                    {aiConfigLoading ? (
+                      <div className="text-[#7E91B8]">檢查設定中…</div>
+                    ) : aiConfig?.ready ? (
+                      <div className="text-[#4ADE80] font-bold">
+                        已就緒：優先使用 {aiConfig.activeProvider}
+                      </div>
+                    ) : (
+                      <div className="text-[#FFD452] font-bold">
+                        尚未設定免費 AI 金鑰（填入下方任一免綁卡金鑰即可立即啟用）
+                      </div>
+                    )}
                   </div>
-                ) : (
-                  <div className="text-[#FFD452] font-bold">
-                    尚未設定免費 AI 金鑰（填入下方任一免綁卡金鑰即可立即啟用）
-                  </div>
-                )}
+                  <button
+                    type="button"
+                    disabled={aiTesting || aiConfigLoading || !aiConfig?.ready}
+                    onClick={() => void handleTestAiConnection()}
+                    className="rail-btn-cobalt inline-flex items-center gap-1.5 px-3 py-1.5 text-[11px] font-bold disabled:opacity-50"
+                  >
+                    {aiTesting ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Sparkles className="h-3.5 w-3.5" />
+                    )}
+                    <span>{aiTesting ? "測試中…" : "測試 AI 連線"}</span>
+                  </button>
+                </div>
                 {aiConfig?.gateway.configured && (
                   <div className="text-[11px] text-[#7E91B8]">
                     偵測到 Vercel AI Gateway 憑證（{aiConfig.gateway.hint}），若未設定自訂金鑰將自動使用作為備援。
+                  </div>
+                )}
+                {aiTestResult && (
+                  <div className="space-y-1.5 pt-1">
+                    {aiTestResult.ok ? (
+                      <div className="rounded border border-[#22B14C]/45 bg-[#22B14C]/12 px-2.5 py-1.5 text-[11px] font-bold text-[#4ADE80]">
+                        連線成功：實際由 {aiTestResult.provider}（{aiTestResult.model}）回應，耗時{" "}
+                        {aiTestResult.latencyMs} ms
+                      </div>
+                    ) : (
+                      <div className="rounded border border-[#E21D2D]/45 bg-[#E21D2D]/12 px-2.5 py-1.5 text-[11px] text-[#FF7A85]">
+                        {aiTestResult.error}
+                      </div>
+                    )}
+                    {aiTestResult.warnings && aiTestResult.warnings.length > 0 && (
+                      <div className="rounded border border-[#FFC20E]/45 bg-[#FFC20E]/12 px-2.5 py-1.5 text-[11px] text-[#FFD452]">
+                        前序供應商失敗（已自動切換備援）：{aiTestResult.warnings.join(" / ")}
+                      </div>
+                    )}
                   </div>
                 )}
               </div>
