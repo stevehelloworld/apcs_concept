@@ -80,6 +80,21 @@ export interface OjAiDiagnosisRecord {
   created_at: string;
 }
 
+export interface OjAiChatMessage {
+  role: "user" | "assistant";
+  content: string;
+}
+
+export interface OjAiFollowupRecord {
+  id: number;
+  submission_id: number;
+  role: "user" | "assistant";
+  content: string;
+  provider: string;
+  model: string;
+  created_at: string;
+}
+
 export interface OjDiagnosisContext {
   problemCode: string;
   problemTitle: string;
@@ -431,7 +446,7 @@ async function callGemini(
   apiKey: string,
   model: string,
   system: string,
-  user: string
+  messages: OjAiChatMessage[]
 ): Promise<ProviderCallResult> {
   try {
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
@@ -443,7 +458,10 @@ async function callGemini(
       signal: AbortSignal.timeout(35_000),
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: system }] },
-        contents: [{ role: "user", parts: [{ text: user }] }],
+        contents: messages.map((m) => ({
+          role: m.role === "assistant" ? "model" : "user",
+          parts: [{ text: m.content }],
+        })),
         generationConfig: { temperature: 0.2, maxOutputTokens: 2000 },
       }),
     });
@@ -482,7 +500,7 @@ async function callOpenAiCompat(opts: {
   providerLabel: string;
   model: string;
   system: string;
-  user: string;
+  messages: OjAiChatMessage[];
   extraHeaders?: Record<string, string>;
 }): Promise<ProviderCallResult> {
   try {
@@ -498,10 +516,7 @@ async function callOpenAiCompat(opts: {
         model: opts.model,
         temperature: 0.2,
         max_tokens: 2000,
-        messages: [
-          { role: "system", content: opts.system },
-          { role: "user", content: opts.user },
-        ],
+        messages: [{ role: "system", content: opts.system }, ...opts.messages],
       }),
     });
     if (!res.ok) {
@@ -529,15 +544,15 @@ async function callOpenAiCompat(opts: {
   }
 }
 
-export async function runOjAiDiagnosis(
+async function callConfiguredAiProviders(
   db: DbClient,
   oidcHeader: string | null | undefined,
-  ctx: OjDiagnosisContext
+  system: string,
+  messages: OjAiChatMessage[]
 ): Promise<
   | { ok: true; text: string; provider: string; model: string }
   | { ok: false; error: string; needsSetup: boolean }
 > {
-  const { system, user } = buildOjDiagnosisMessages(ctx);
   const dbKeys = await readDbAiKeys(db);
 
   const geminiKey = process.env.GEMINI_API_KEY?.trim() || dbKeys.get("ai_key_gemini") || "";
@@ -554,7 +569,7 @@ export async function runOjAiDiagnosis(
 
   if (geminiKey) {
     for (const model of ["gemini-2.5-flash", "gemini-2.5-flash-lite"]) {
-      const res = await callGemini(geminiKey, model, system, user);
+      const res = await callGemini(geminiKey, model, system, messages);
       if (res.ok) return res;
       attempts.push(res.message);
       if (res.status !== 429 && res.status !== 503 && res.status !== 404) break;
@@ -568,7 +583,7 @@ export async function runOjAiDiagnosis(
       providerLabel: "Groq",
       model: "llama-3.3-70b-versatile",
       system,
-      user,
+      messages,
     });
     if (res.ok) return res;
     attempts.push(res.message);
@@ -581,7 +596,7 @@ export async function runOjAiDiagnosis(
       providerLabel: "OpenRouter Free",
       model: "openrouter/free",
       system,
-      user,
+      messages,
       extraHeaders: { "X-Title": "APCS TraceLab OJ Teacher Assistant" },
     });
     if (res.ok) return res;
@@ -602,7 +617,7 @@ export async function runOjAiDiagnosis(
         providerLabel: "Cloudflare Workers AI",
         model,
         system,
-        user,
+        messages,
       });
       if (res.ok) return res;
       attempts.push(res.message);
@@ -625,7 +640,7 @@ export async function runOjAiDiagnosis(
         providerLabel: "Vercel AI Gateway",
         model,
         system,
-        user,
+        messages,
       });
       if (res.ok) return res;
       attempts.push(res.message);
@@ -654,4 +669,49 @@ export async function runOjAiDiagnosis(
       ? "目前的 AI 服務憑證無法使用（可能未驗證免費額度或金鑰無效）。建議點擊「設定免費 AI Key」填入免綁卡的 Google Gemini（AI Studio）或 Groq 免費金鑰。"
       : `AI 分析暫時失敗，請稍後再試。（${truncate(hint, 220)}）`,
   };
+}
+
+export async function runOjAiDiagnosis(
+  db: DbClient,
+  oidcHeader: string | null | undefined,
+  ctx: OjDiagnosisContext
+): Promise<
+  | { ok: true; text: string; provider: string; model: string }
+  | { ok: false; error: string; needsSetup: boolean }
+> {
+  const { system, user } = buildOjDiagnosisMessages(ctx);
+  return callConfiguredAiProviders(db, oidcHeader, system, [{ role: "user", content: user }]);
+}
+
+export async function runOjAiFollowup(
+  db: DbClient,
+  oidcHeader: string | null | undefined,
+  ctx: OjDiagnosisContext,
+  initialDiagnosisMd: string,
+  history: OjAiChatMessage[],
+  teacherQuestion: string
+): Promise<
+  | { ok: true; text: string; provider: string; model: string }
+  | { ok: false; error: string; needsSetup: boolean }
+> {
+  const { user: initialUserContext } = buildOjDiagnosisMessages(ctx);
+  const system = [
+    "你是一位擅長 APCS（大學程式設計先修檢測）的資訊教師助教，正在跟老師一對一討論同一份學生提交的程式碼。",
+    "前文已提供完整題目敘述、測試結果、失敗測資、含行號的學生程式碼，以及第一輪診斷報告。",
+    "請用**繁體中文**、口吻務實精準，直接回答老師的追問（不要重複整份第一輪報告、不要客套）。",
+    "視問題需要直接給出：明確的行號、能戳破錯誤的最小反例測資、口語化課堂引導問句，或精簡可執行的修改程式碼片段。",
+  ].join("\n");
+
+  const messages: OjAiChatMessage[] = [{ role: "user", content: initialUserContext }];
+  if (initialDiagnosisMd.trim()) {
+    messages.push({ role: "assistant", content: truncate(initialDiagnosisMd, 4500) });
+  }
+  for (const m of history.slice(-10)) {
+    const content = m.content.trim();
+    if (!content) continue;
+    messages.push({ role: m.role, content: truncate(content, 2000) });
+  }
+  messages.push({ role: "user", content: teacherQuestion.trim() });
+
+  return callConfiguredAiProviders(db, oidcHeader, system, messages);
 }

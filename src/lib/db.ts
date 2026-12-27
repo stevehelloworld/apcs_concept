@@ -207,6 +207,15 @@ const SQLITE_SCHEMA_STATEMENTS: string[] = [
     diagnosis_md TEXT NOT NULL,
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
   )`,
+  `CREATE TABLE IF NOT EXISTS oj_ai_messages (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    submission_id INTEGER NOT NULL REFERENCES oj_submissions(id) ON DELETE CASCADE,
+    role TEXT NOT NULL CHECK(role IN ('user','assistant')),
+    content TEXT NOT NULL,
+    provider TEXT NOT NULL DEFAULT '',
+    model TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  )`,
   `CREATE TABLE IF NOT EXISTS app_meta (
     key TEXT PRIMARY KEY,
     value TEXT NOT NULL
@@ -224,6 +233,7 @@ const SQLITE_SCHEMA_STATEMENTS: string[] = [
   `CREATE INDEX IF NOT EXISTS idx_oj_submissions_user ON oj_submissions(user_id)`,
   `CREATE INDEX IF NOT EXISTS idx_oj_submissions_problem ON oj_submissions(problem_id)`,
   `CREATE INDEX IF NOT EXISTS idx_oj_submissions_user_problem ON oj_submissions(user_id, problem_id)`,
+  `CREATE INDEX IF NOT EXISTS idx_oj_ai_messages_submission ON oj_ai_messages(submission_id)`,
 ];
 
 const PG_NOW_EXPR = "to_char(NOW() AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')";
@@ -395,6 +405,15 @@ const POSTGRES_SCHEMA_STATEMENTS: string[] = [
     diagnosis_md TEXT NOT NULL,
     created_at TEXT NOT NULL DEFAULT (${PG_NOW_EXPR})
   )`,
+  `CREATE TABLE IF NOT EXISTS oj_ai_messages (
+    id SERIAL PRIMARY KEY,
+    submission_id INTEGER NOT NULL REFERENCES oj_submissions(id) ON DELETE CASCADE,
+    role TEXT NOT NULL CHECK(role IN ('user','assistant')),
+    content TEXT NOT NULL,
+    provider TEXT NOT NULL DEFAULT '',
+    model TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT (${PG_NOW_EXPR})
+  )`,
   `CREATE TABLE IF NOT EXISTS app_meta (
     key TEXT PRIMARY KEY,
     value TEXT NOT NULL
@@ -412,6 +431,7 @@ const POSTGRES_SCHEMA_STATEMENTS: string[] = [
   `CREATE INDEX IF NOT EXISTS idx_oj_submissions_user ON oj_submissions(user_id)`,
   `CREATE INDEX IF NOT EXISTS idx_oj_submissions_problem ON oj_submissions(problem_id)`,
   `CREATE INDEX IF NOT EXISTS idx_oj_submissions_user_problem ON oj_submissions(user_id, problem_id)`,
+  `CREATE INDEX IF NOT EXISTS idx_oj_ai_messages_submission ON oj_ai_messages(submission_id)`,
 ];
 
 function normalizeValue(val: unknown): unknown {

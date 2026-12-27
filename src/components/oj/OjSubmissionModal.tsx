@@ -1,11 +1,31 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { Check, Clock, Copy, Cpu, Loader2, RefreshCw, Sparkles, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import {
+  Check,
+  Clock,
+  Copy,
+  Cpu,
+  Loader2,
+  MessageSquare,
+  RefreshCw,
+  Send,
+  Sparkles,
+  Trash2,
+  X,
+} from "lucide-react";
+import type { OjAiFollowupRecord } from "@/lib/oj-ai";
 import type { OjSubmissionDetail } from "@/lib/types";
 import { OJ_LANGUAGE_LABELS } from "@/lib/types";
 import { OjLoadingOverlay } from "./OjLoadingOverlay";
 import { OjVerdictBadge } from "./OjVerdictBadge";
+
+const QUICK_FOLLOWUP_PROMPTS = [
+  "給一組能戳破這個 bug 的小測資",
+  "怎麼用口語引導他自己發現？",
+  "只給最小修改的完整程式碼",
+  "這份寫法會 TLE 嗎？",
+];
 
 interface AiDiagnosisView {
   id: number;
@@ -169,23 +189,51 @@ export function OjSubmissionModal({
   const [aiLoading, setAiLoading] = useState(false);
   const [aiError, setAiError] = useState<string | null>(null);
   const [aiNeedsSetup, setAiNeedsSetup] = useState(false);
+  const [chatMessages, setChatMessages] = useState<OjAiFollowupRecord[]>([]);
+  const [chatInput, setChatInput] = useState("");
+  const [chatLoading, setChatLoading] = useState(false);
+  const [chatPendingQuestion, setChatPendingQuestion] = useState<string | null>(null);
+  const [chatElapsedSec, setChatElapsedSec] = useState(0);
+  const [chatError, setChatError] = useState<string | null>(null);
+  const chatEndRef = useRef<HTMLDivElement | null>(null);
 
   const activeSubId = detail?.id ?? null;
+
+  useEffect(() => {
+    if (!chatLoading) {
+      setChatElapsedSec(0);
+      return;
+    }
+    const timer = window.setInterval(() => {
+      setChatElapsedSec((prev) => prev + 1);
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [chatLoading]);
 
   useEffect(() => {
     setAiDiag(null);
     setAiError(null);
     setAiNeedsSetup(false);
+    setChatMessages([]);
+    setChatInput("");
+    setChatLoading(false);
+    setChatPendingQuestion(null);
+    setChatError(null);
     if (!enableTeacherAi || !activeSubId) return;
     let active = true;
     fetch(`/api/teacher/oj/submissions/${activeSubId}/diagnose`)
       .then(async (res) => {
         if (!res.ok) return null;
         const d = await res.json();
-        return (d.diagnosis ?? null) as AiDiagnosisView | null;
+        return {
+          diagnosis: (d.diagnosis ?? null) as AiDiagnosisView | null,
+          messages: (Array.isArray(d.messages) ? d.messages : []) as OjAiFollowupRecord[],
+        };
       })
-      .then((diag) => {
-        if (active && diag) setAiDiag(diag);
+      .then((payload) => {
+        if (!active || !payload) return;
+        if (payload.diagnosis) setAiDiag(payload.diagnosis);
+        setChatMessages(payload.messages);
       })
       .catch(() => {
         // Ignore background cache load errors
@@ -200,6 +248,7 @@ export function OjSubmissionModal({
     setAiLoading(true);
     setAiError(null);
     setAiNeedsSetup(false);
+    setChatError(null);
     try {
       const res = await fetch(`/api/teacher/oj/submissions/${activeSubId}/diagnose`, {
         method: "POST",
@@ -212,10 +261,65 @@ export function OjSubmissionModal({
         throw new Error(data.error || "AI 分析失敗");
       }
       setAiDiag(data.diagnosis as AiDiagnosisView);
+      setChatMessages(Array.isArray(data.messages) ? (data.messages as OjAiFollowupRecord[]) : []);
     } catch (err) {
       setAiError(err instanceof Error ? err.message : "AI 分析失敗");
     } finally {
       setAiLoading(false);
+    }
+  }
+
+  async function handleSendFollowup(rawQuestion?: string) {
+    const q = (rawQuestion ?? chatInput).trim();
+    if (!activeSubId || !q || chatLoading) return;
+    const fromInput = rawQuestion === undefined;
+    setChatLoading(true);
+    setChatPendingQuestion(q);
+    setChatError(null);
+    setAiNeedsSetup(false);
+    if (fromInput) setChatInput("");
+    window.setTimeout(() => {
+      chatEndRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }, 40);
+
+    try {
+      const res = await fetch(`/api/teacher/oj/submissions/${activeSubId}/diagnose/chat`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ question: q }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setAiNeedsSetup(Boolean(data.needsSetup));
+        if (fromInput) setChatInput(q);
+        throw new Error(data.error || "AI 追問失敗");
+      }
+      setChatMessages(Array.isArray(data.messages) ? (data.messages as OjAiFollowupRecord[]) : []);
+      window.setTimeout(() => {
+        chatEndRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      }, 60);
+    } catch (err) {
+      setChatError(err instanceof Error ? err.message : "AI 追問失敗");
+    } finally {
+      setChatLoading(false);
+      setChatPendingQuestion(null);
+    }
+  }
+
+  async function handleClearFollowups() {
+    if (!activeSubId || chatLoading) return;
+    setChatError(null);
+    try {
+      const res = await fetch(`/api/teacher/oj/submissions/${activeSubId}/diagnose/chat`, {
+        method: "DELETE",
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || "清空追問失敗");
+      }
+      setChatMessages([]);
+    } catch (err) {
+      setChatError(err instanceof Error ? err.message : "清空追問失敗");
     }
   }
 
@@ -530,7 +634,156 @@ export function OjSubmissionModal({
                     </p>
                   )}
 
-                  {aiDiag && <AiMarkdown text={aiDiag.diagnosis_md} />}
+                  {aiDiag && (
+                    <>
+                      <AiMarkdown text={aiDiag.diagnosis_md} />
+
+                      {/* Multi-turn follow-up chat */}
+                      <div className="mt-3 border-t border-white/15 pt-3 space-y-2.5">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#7AA4FF]">
+                            <MessageSquare className="h-3.5 w-3.5" />
+                            接續追問 AI
+                          </span>
+                          {chatMessages.length > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => void handleClearFollowups()}
+                              disabled={chatLoading}
+                              className="rail-btn inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-bold text-[#B8C5E0] disabled:opacity-50"
+                            >
+                              <Trash2 className="h-3 w-3" />
+                              <span>清空追問</span>
+                            </button>
+                          )}
+                        </div>
+
+                        {(chatMessages.length > 0 || chatLoading) && (
+                          <div className="space-y-2 max-h-[340px] overflow-y-auto pr-1">
+                            {chatMessages.map((m) =>
+                              m.role === "user" ? (
+                                <div key={m.id} className="flex justify-end">
+                                  <div className="max-w-[90%] rounded border border-[#1E5BFF]/40 bg-[#1E5BFF]/15 px-3 py-2 text-xs text-white space-y-1">
+                                    <div className="flex items-center justify-between gap-3 text-[10px] font-bold text-[#7AA4FF]">
+                                      <span>老師提問</span>
+                                      <span className="font-code text-[#7E91B8] font-normal">
+                                        {formatTaipeiTime(m.created_at, false)}
+                                      </span>
+                                    </div>
+                                    <p className="whitespace-pre-wrap leading-relaxed">
+                                      {m.content}
+                                    </p>
+                                  </div>
+                                </div>
+                              ) : (
+                                <div
+                                  key={m.id}
+                                  className="rounded border border-white/15 bg-[#0B1230]/70 px-3 py-2.5 space-y-1.5"
+                                >
+                                  <div className="flex flex-wrap items-center gap-2 text-[10px]">
+                                    <span className="font-bold text-[#5EEAD4]">AI 回覆</span>
+                                    {m.provider && (
+                                      <span className="rounded border border-white/15 bg-white/[0.04] px-1.5 py-0.5 font-code text-[#B8C5E0]">
+                                        {m.provider}
+                                        {m.model ? ` · ${m.model}` : ""}
+                                      </span>
+                                    )}
+                                  </div>
+                                  <AiMarkdown text={m.content} />
+                                </div>
+                              )
+                            )}
+
+                            {chatLoading && chatPendingQuestion && (
+                              <>
+                                <div className="flex justify-end">
+                                  <div className="max-w-[90%] rounded border border-[#1E5BFF]/40 bg-[#1E5BFF]/15 px-3 py-2 text-xs text-white space-y-1">
+                                    <div className="text-[10px] font-bold text-[#7AA4FF]">
+                                      老師提問
+                                    </div>
+                                    <p className="whitespace-pre-wrap leading-relaxed">
+                                      {chatPendingQuestion}
+                                    </p>
+                                  </div>
+                                </div>
+                                <div className="rounded border border-[#14B8C4]/35 bg-[#0B1230]/70 px-3 py-2.5 flex items-center gap-2 text-xs text-[#5EEAD4]">
+                                  <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" />
+                                  <span>
+                                    AI 正在結合程式碼與上文回答…
+                                    {chatElapsedSec >= 2 ? `（${chatElapsedSec}s）` : ""}
+                                  </span>
+                                </div>
+                              </>
+                            )}
+                            <div ref={chatEndRef} />
+                          </div>
+                        )}
+
+                        <div className="flex flex-wrap gap-1.5">
+                          {QUICK_FOLLOWUP_PROMPTS.map((chip) => (
+                            <button
+                              key={chip}
+                              type="button"
+                              disabled={chatLoading}
+                              onClick={() => void handleSendFollowup(chip)}
+                              className="rounded-full border border-white/20 bg-white/[0.04] px-2.5 py-1 text-[11px] font-bold text-[#B8C5E0] hover:border-[#14B8C4] hover:text-white disabled:opacity-45 ui-transition"
+                            >
+                              {chip}
+                            </button>
+                          ))}
+                        </div>
+
+                        {chatError && (
+                          <div className="rounded border border-[#E21D2D]/45 bg-[#E21D2D]/12 px-3 py-2 text-xs text-[#FF7A85] flex flex-wrap items-center justify-between gap-2">
+                            <span>{chatError}</span>
+                            {aiNeedsSetup && onOpenAiSettings && (
+                              <button
+                                type="button"
+                                onClick={onOpenAiSettings}
+                                className="rail-btn px-2.5 py-1 text-[11px] font-bold shrink-0"
+                              >
+                                設定免費 AI Key →
+                              </button>
+                            )}
+                          </div>
+                        )}
+
+                        <div className="flex items-end gap-2">
+                          <textarea
+                            rows={2}
+                            value={chatInput}
+                            disabled={chatLoading}
+                            onChange={(e) => setChatInput(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (
+                                e.key === "Enter" &&
+                                !e.shiftKey &&
+                                !e.nativeEvent.isComposing
+                              ) {
+                                e.preventDefault();
+                                void handleSendFollowup();
+                              }
+                            }}
+                            placeholder="繼續問 AI，例如：第 14 行哪裡錯？"
+                            className="rail-input flex-1 resize-none px-3 py-2 text-xs leading-relaxed disabled:opacity-60"
+                          />
+                          <button
+                            type="button"
+                            disabled={chatLoading || !chatInput.trim()}
+                            onClick={() => void handleSendFollowup()}
+                            className="rail-btn-cobalt inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold shrink-0 disabled:opacity-45"
+                          >
+                            {chatLoading ? (
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            ) : (
+                              <Send className="h-3.5 w-3.5" />
+                            )}
+                            <span>送出</span>
+                          </button>
+                        </div>
+                      </div>
+                    </>
+                  )}
                 </div>
               )}
 
