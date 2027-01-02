@@ -747,7 +747,7 @@ html[data-theme="bright"] .apcs-win-input {
 
 .apcs-linux-desktop,
 html[data-theme="bright"] .apcs-linux-desktop {
-  background-color: #0b0e14;
+  background-color: #000000;
   color: #f3f4f6;
 }
 
@@ -755,6 +755,112 @@ html[data-theme="bright"] .apcs-linux-desktop {
 html[data-theme="bright"] .apcs-cb-dark {
   background-color: #111318;
   color: #e5e7eb;
+}
+
+.apcs-xfce-titlebar,
+html[data-theme="bright"] .apcs-xfce-titlebar {
+  background-color: #202020;
+  color: #f5f5f5;
+}
+
+.apcs-xfce-titlebar *,
+html[data-theme="bright"] .apcs-xfce-titlebar * {
+  color: inherit;
+}
+
+.apcs-xfce-taskbar,
+html[data-theme="bright"] .apcs-xfce-taskbar {
+  background-color: #141414;
+  color: #e5e5e5;
+  border-top: 1px solid #2c2c2c;
+}
+
+.apcs-xfce-taskbar :not([data-power-btn="true"]),
+html[data-theme="bright"] .apcs-xfce-taskbar :not([data-power-btn="true"]) {
+  color: inherit;
+}
+
+.apcs-xfce-taskbar [data-power-btn="true"],
+html[data-theme="bright"] .apcs-xfce-taskbar [data-power-btn="true"],
+.apcs-xfce-taskbar [data-power-btn="true"] *,
+html[data-theme="bright"] .apcs-xfce-taskbar [data-power-btn="true"] * {
+  color: #ef4444;
+}
+
+.apcs-tk-menubar,
+html[data-theme="bright"] .apcs-tk-menubar {
+  background-color: #ececec;
+  color: #111111;
+  border-bottom: 1px solid #bdbdbd;
+}
+
+.apcs-tk-dropdown,
+html[data-theme="bright"] .apcs-tk-dropdown {
+  background-color: #f5f5f5;
+  color: #111111;
+  border: 1px solid #999999;
+  box-shadow: 2px 3px 8px rgba(0, 0, 0, 0.28);
+}
+
+.apcs-cb-toolbar,
+html[data-theme="bright"] .apcs-cb-toolbar {
+  background-color: #efefef;
+  color: #111111;
+  border-bottom: 1px solid #bdbdbd;
+}
+
+.apcs-cb-tabbar,
+html[data-theme="bright"] .apcs-cb-tabbar {
+  background-color: #dedede;
+  color: #222222;
+  border-bottom: 1px solid #b5b5b5;
+}
+
+.apcs-xterm,
+html[data-theme="bright"] .apcs-xterm {
+  background-color: #000000;
+  color: #e8e8e8;
+}
+
+.apcs-xterm *,
+html[data-theme="bright"] .apcs-xterm * {
+  color: inherit;
+}
+
+.apcs-code-overlay-editor {
+  font-family: "DejaVu Sans Mono", "JetBrains Mono", "Menlo", "Courier New", monospace;
+  font-size: 13px;
+  line-height: 20px;
+  tab-size: 4;
+  white-space: pre;
+  overflow-wrap: normal;
+  letter-spacing: 0;
+  word-spacing: 0;
+}
+
+.apcs-code-overlay-textarea {
+  color: transparent !important;
+  caret-color: #000000;
+  background: transparent !important;
+  resize: none;
+  border: 0;
+  outline: none;
+}
+
+.apcs-code-overlay-textarea::selection {
+  background: rgba(53, 132, 228, 0.32);
+  color: transparent;
+}
+
+.apcs-gtk-sel,
+html[data-theme="bright"] .apcs-gtk-sel {
+  background-color: #3584e4;
+  color: #ffffff;
+}
+
+.apcs-gtk-sel *,
+html[data-theme="bright"] .apcs-gtk-sel * {
+  color: #ffffff;
 }
 
 @media (prefers-reduced-motion: reduce) {

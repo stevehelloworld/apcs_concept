@@ -3,22 +3,37 @@
 import { useEffect, useState } from "react";
 import {
   Check,
+  ChevronLeft,
+  ChevronRight,
   Copy,
-  FileCode2,
+  Download,
   FileText,
   Folder,
+  Home,
+  Image as ImageIcon,
   Loader2,
   Minus,
-  Trash2,
+  Music,
+  Plus,
+  Power,
+  Square,
+  Video,
   X,
+  Clock,
+  HardDrive,
 } from "lucide-react";
 import { CodeBlocksSimWindow } from "./CodeBlocksSimWindow";
 import { IdleSimWindow } from "./IdleSimWindow";
 import {
   APCS_LANG_OPTIONS,
   ApcsBrandMark,
+  BackupFolderSvg,
+  CodeBlocksIconSvg,
   formatApcsClock,
   formatApcsTimeLeft,
+  IdleIconSvg,
+  PdfFileIconSvg,
+  TrashIconSvg,
   type ApcsUploadLang,
   type DesktopAppId,
   type PracticalProblemSim,
@@ -41,15 +56,29 @@ const PRACTICAL_RULES = [
   "作答檔案的檔名須依題目要求正確命名，檔案上傳前，請隨時將檔案存於電腦桌面的backup資料夾以作備份。",
 ];
 
+const GTK_PLACES = [
+  { key: "recent", label: "Recent", icon: Clock },
+  { key: "home", label: "Home", icon: Home },
+  { key: "desktop", label: "Desktop", icon: HardDrive },
+  { key: "apcs", label: "APCS ⏏", icon: Folder },
+  { key: "documents", label: "Documents", icon: FileText },
+  { key: "music", label: "Music", icon: Music },
+  { key: "pictures", label: "Pictures", icon: ImageIcon },
+  { key: "videos", label: "Videos", icon: Video },
+  { key: "downloads", label: "Downloads", icon: Download },
+] as const;
+
 interface PracticalExamDesktopProps {
   userName: string | null;
   problems: PracticalProblemSim[];
+  sampleTrigger?: number;
   onMilestone?: (key: SimMilestoneKey) => void;
 }
 
 export function PracticalExamDesktop({
   userName,
   problems,
+  sampleTrigger = 0,
   onMilestone,
 }: PracticalExamDesktopProps) {
   const [stage, setStage] = useState<PracticalStage>("login");
@@ -58,12 +87,17 @@ export function PracticalExamDesktop({
   const [remainingSec, setRemainingSec] = useState(120 * 60);
   const [clockText, setClockText] = useState("");
 
-  // Virtual Desktop & Window manager
-  const [activeApp, setActiveApp] = useState<DesktopAppId>("apcs");
+  // Virtual Desktop & Window manager (null = pure black Linux desktop with icons)
+  const [activeApp, setActiveApp] = useState<DesktopAppId | null>("apcs");
   const [downloadedIdxs, setDownloadedIdxs] = useState<number[]>([]);
   const [activePdfIdx, setActivePdfIdx] = useState<number>(0);
   const [downloadDialogIdx, setDownloadDialogIdx] = useState<number | null>(null);
   const [copiedSample, setCopiedSample] = useState<string | null>(null);
+  const [powerToast, setPowerToast] = useState(false);
+
+  // Route outer sample button to the currently open IDE (default IDLE if on desktop)
+  const [idleSampleTrig, setIdleSampleTrig] = useState(0);
+  const [cbSampleTrig, setCbSampleTrig] = useState(0);
 
   // Virtual files in /home/user/Desktop/backup
   const [files, setFiles] = useState<VirtualFile[]>([]);
@@ -84,13 +118,15 @@ export function PracticalExamDesktop({
     null,
     null,
   ]);
+  const [focusedProbIdx, setFocusedProbIdx] = useState<number>(0);
   const [execTabIdx, setExecTabIdx] = useState<number>(0);
   const [execRows, setExecRows] = useState<PreExecRow[]>([]);
   const [seqCounter, setSeqCounter] = useState(1);
   const [uploadingBusy, setUploadingBusy] = useState(false);
 
-  // GTK File Chooser modal state
+  // GTK File Chooser modal state (PDF p.7)
   const [chooserProbIdx, setChooserProbIdx] = useState<number | null>(null);
+  const [chooserFolder, setChooserFolder] = useState<"Desktop" | "backup">("backup");
   const [chooserPickedName, setChooserPickedName] = useState<string | null>(null);
   const [chooserWarn, setChooserWarn] = useState<string | null>(null);
 
@@ -114,6 +150,20 @@ export function PracticalExamDesktop({
     return () => window.clearInterval(t);
   }, [stage]);
 
+  useEffect(() => {
+    if (sampleTrigger === 0) return;
+    if (activeApp === "codeblocks") {
+      setCbSampleTrig((c) => c + 1);
+    } else if (activeApp === "idle") {
+      setIdleSampleTrig((c) => c + 1);
+    } else {
+      // Open IDLE and fill sample if user clicked while on APCS or desktop
+      setActiveApp("idle");
+      setIdleSampleTrig((c) => c + 1);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sampleTrigger]);
+
   function handleSaveFile(file: VirtualFile) {
     setFiles((prev) => {
       const idx = prev.findIndex(
@@ -136,13 +186,16 @@ export function PracticalExamDesktop({
   }
 
   function handleDownloadProblem(idx: number) {
+    setFocusedProbIdx(idx);
     setDownloadedIdxs((prev) => (prev.includes(idx) ? prev : [...prev, idx]));
     setDownloadDialogIdx(idx);
     onMilestone?.("p_download");
   }
 
   function openChooser(probIdx: number) {
+    setFocusedProbIdx(probIdx);
     setChooserProbIdx(probIdx);
+    setChooserFolder("backup");
     setChooserPickedName(null);
     setChooserWarn(null);
   }
@@ -155,7 +208,9 @@ export function PracticalExamDesktop({
     if (!picked) return;
 
     if (picked.language === "binary") {
-      setChooserWarn("這不是原始碼！你選到編譯後的執行檔了，請上傳 .cpp / .py / .c / .java 檔案。");
+      setChooserWarn(
+        "這不是原始碼！你選到編譯後的執行檔了，請上傳 .cpp / .py / .c / .java 檔案。"
+      );
       return;
     }
     if (/[^\x00-\x7F]/.test(picked.name)) {
@@ -183,7 +238,6 @@ export function PracticalExamDesktop({
     setExecTabIdx(pIdx);
     onMilestone?.("p_upload");
 
-    // Pre-execution sample verification (real /api/oj/run for python & cpp!)
     const timeStr = formatApcsClock(new Date());
     if (!langMeta.runnable || !problem) {
       setExecRows((prev) => [
@@ -317,8 +371,8 @@ export function PracticalExamDesktop({
   );
 
   const StatusBar = () => (
-    <div className="apcs-sim-banner flex flex-wrap items-center justify-between gap-2 border-t border-[#8eb7cf] px-3 py-1 text-[11px] font-medium">
-      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 tabular-nums">
+    <div className="apcs-sim-banner flex flex-wrap items-center justify-between gap-2 border-t border-[#8eb7cf] px-2.5 py-[3px] text-[10px] sm:text-[11px] font-medium leading-tight">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 tabular-nums">
         <span className="inline-flex items-center gap-1">
           <span className="h-2.5 w-2.5 rounded-full bg-[#16A34A] inline-block" />
           隨身碟號碼:6eda0
@@ -339,18 +393,20 @@ export function PracticalExamDesktop({
   // Pre-desktop Login screen (PDF p.4 top)
   if (stage === "login") {
     return (
-      <div className="apcs-sim-surface rounded-md border border-[#9aa1ab] overflow-hidden shadow-lg min-h-[600px] flex flex-col justify-between">
+      <div className="apcs-sim-surface rounded-[2px] border border-[#8e959e] overflow-hidden shadow-xl min-h-[680px] flex flex-col justify-between">
         <div className="apcs-sim-banner flex items-center justify-between gap-3 px-4 py-2 border-b border-[#8eb7cf]">
           <ApcsBrandMark size="sm" />
-          <span className="text-sm sm:text-base font-bold">大學程式設計先修檢測</span>
-          <span className="w-12 hidden sm:inline-block" />
+          <span className="text-sm sm:text-base font-bold text-[#111827]">
+            大學程式設計先修檢測
+          </span>
+          <span className="w-[68px] hidden sm:inline-block" />
         </div>
 
         <form
           onSubmit={(e) => {
             e.preventDefault();
             if (idInput.trim().length < 6) {
-              setLoginError("請輸入至少 6 碼的練習用身分證號碼（如 A123456789）。");
+              setLoginError("請輸入至少 6 碼的練習用身分證號碼。");
               return;
             }
             setLoginError(null);
@@ -359,34 +415,52 @@ export function PracticalExamDesktop({
           }}
           className="flex-1 bg-white flex flex-col items-center justify-center px-4 py-12"
         >
-          <div className="w-full max-w-xs space-y-5 text-sm">
-            <div className="space-y-1">
-              <div>檢測科目：　程式實作</div>
-              <div>題　　本：　初級</div>
-              <div>開始時間：　15:20</div>
-              <div>檢測時長：　120 分鐘</div>
+          <div className="w-full max-w-[270px] space-y-5 text-[14px] text-[#111827]">
+            <div className="space-y-1 leading-relaxed">
+              <div className="flex">
+                <span className="w-[88px] shrink-0">檢測科目：</span>
+                <span>程式實作</span>
+              </div>
+              <div className="flex">
+                <span className="w-[88px] shrink-0">題　　本：</span>
+                <span>初級</span>
+              </div>
+              <div className="flex">
+                <span className="w-[88px] shrink-0">開始時間：</span>
+                <span>15:20</span>
+              </div>
+              <div className="flex">
+                <span className="w-[88px] shrink-0">檢測時長：</span>
+                <span>120 分鐘</span>
+              </div>
             </div>
-            <div className="space-y-1.5">
-              <div>應測者姓名：{userName || "王大明"}</div>
-              <div>應測編號：　115100101</div>
-              <label className="flex items-center gap-1.5">
-                <span className="shrink-0">身分證號碼：</span>
+
+            <div className="space-y-1.5 leading-relaxed">
+              <div className="flex">
+                <span className="w-[88px] shrink-0">應測者姓名：</span>
+                <span>{userName || "王大明"}</span>
+              </div>
+              <div className="flex">
+                <span className="w-[88px] shrink-0">應測編號：</span>
+                <span>115100101</span>
+              </div>
+              <label className="flex items-center">
+                <span className="w-[88px] shrink-0">身分證號碼：</span>
                 <input
                   type="password"
                   value={idInput}
                   onChange={(e) => setIdInput(e.target.value)}
-                  className="apcs-win-input px-2 py-0.5 text-sm flex-1 min-w-0"
+                  title="練習模式：免填真實身分證號碼，預設已填入範例 10 碼"
+                  className="apcs-win-input px-1.5 py-[2px] text-[13px] flex-1 min-w-0"
                 />
               </label>
-              <p className="text-[11px] text-[#64748b]">
-                進入後會模擬真實 Linux 桌面、題目 PDF、backup 資料夾、IDLE 與 Code::Blocks。
-              </p>
               {loginError && (
                 <p className="text-xs font-bold text-[#dc2626]">{loginError}</p>
               )}
             </div>
-            <div className="text-center">
-              <button type="submit" className="apcs-win-btn px-5 py-1.5 text-sm font-medium">
+
+            <div className="text-center pt-1">
+              <button type="submit" className="apcs-win-btn px-5 py-1 text-[13px] font-medium">
                 資料確認無誤
               </button>
             </div>
@@ -399,173 +473,196 @@ export function PracticalExamDesktop({
   }
 
   return (
-    <div className="apcs-linux-desktop rounded-md border border-white/25 overflow-hidden shadow-2xl flex flex-col min-h-[640px]">
-      {/* Desktop Area: Left Icon Rail + Active Window */}
-      <div className="flex-1 flex flex-col md:flex-row gap-3 p-2.5 sm:p-3.5 relative min-h-[590px]">
-        {/* Authentic Linux Desktop Icons (PDF p.6) */}
-        <div className="flex md:flex-col flex-wrap gap-2 md:w-[92px] shrink-0">
-          <div className="hidden md:flex flex-col items-center gap-1 p-1.5 rounded text-[11px] text-[#cbd5e1] opacity-70 select-none">
-            <Trash2 className="h-7 w-7 text-[#94a3b8]" />
-            <span>Trash</span>
-          </div>
+    <div className="apcs-linux-desktop rounded-[2px] border border-[#3a3a3a] overflow-hidden shadow-2xl flex flex-col min-h-[680px] relative">
+      {/* Maximized 100%-width desktop stage — NO permanent left sidebar! */}
+      <div className="flex-1 flex flex-col min-h-[650px] relative">
+        {/* Pure Black Linux Desktop (revealed when APCS/IDE is minimized or Desktop taskbar button clicked) */}
+        {activeApp === null && (
+          <div className="flex-1 bg-[#000000] p-4 sm:p-5 flex flex-col items-start content-start gap-2 select-none">
+            <div className="grid grid-cols-2 sm:grid-cols-2 gap-x-5 gap-y-4">
+              <button
+                type="button"
+                onClick={() => {}}
+                className="flex flex-col items-center gap-1 w-[84px] p-1.5 rounded-[2px] text-[11px] text-[#f0f0f0] hover:bg-white/10"
+              >
+                <TrashIconSvg className="w-11 h-11" />
+                <span>Trash</span>
+              </button>
 
-          <button
-            type="button"
-            onClick={() => setActiveApp("backup")}
-            className={`flex flex-col items-center gap-1 p-1.5 rounded text-[11px] transition-colors ${
-              activeApp === "backup" ? "bg-white/15 text-white" : "text-[#e2e8f0] hover:bg-white/10"
-            }`}
-          >
-            <Folder className="h-7 w-7 text-[#eab308] fill-[#eab308]/30" />
-            <span>backup ({backupFiles.length})</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveApp("apcs")}
-            className={`flex flex-col items-center gap-1 p-1.5 rounded text-[11px] transition-colors ${
-              activeApp === "apcs" ? "bg-white/15 text-white" : "text-[#e2e8f0] hover:bg-white/10"
-            }`}
-          >
-            <span className="rounded bg-white px-1.5 py-0.5 text-[10px] font-black text-[#1e6f50]">
-              APCS
-            </span>
-            <span>APCS</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveApp("idle")}
-            className={`flex flex-col items-center gap-1 p-1.5 rounded text-[11px] transition-colors ${
-              activeApp === "idle" ? "bg-white/15 text-white" : "text-[#e2e8f0] hover:bg-white/10"
-            }`}
-          >
-            <FileCode2 className="h-7 w-7 text-[#ffd43b]" />
-            <span>IDLE</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveApp("codeblocks")}
-            className={`flex flex-col items-center gap-1 p-1.5 rounded text-[11px] transition-colors ${
-              activeApp === "codeblocks"
-                ? "bg-white/15 text-white"
-                : "text-[#e2e8f0] hover:bg-white/10"
-            }`}
-          >
-            <span className="grid grid-cols-2 gap-[2px] w-6 h-6" aria-hidden="true">
-              <span className="bg-[#e11d48] rounded-[1px]" />
-              <span className="bg-[#22c55e] rounded-[1px]" />
-              <span className="bg-[#eab308] rounded-[1px]" />
-              <span className="bg-[#3b82f6] rounded-[1px]" />
-            </span>
-            <span>CodeBlocks</span>
-          </button>
-
-          {downloadedIdxs.map((idx) => (
-            <button
-              key={`pdf-${idx}`}
-              type="button"
-              onClick={() => {
-                setActivePdfIdx(idx);
-                setActiveApp("pdf");
-              }}
-              className={`flex flex-col items-center gap-1 p-1.5 rounded text-[11px] transition-colors ${
-                activeApp === "pdf" && activePdfIdx === idx
-                  ? "bg-white/15 text-white"
-                  : "text-[#e2e8f0] hover:bg-white/10"
-              }`}
-            >
-              <FileText className="h-7 w-7 text-[#f87171]" />
-              <span className="text-center leading-tight">程式實作題{idx + 1}.pdf</span>
-            </button>
-          ))}
-        </div>
-
-        {/* Active Window Canvas */}
-        <div className="flex-1 min-w-0 flex flex-col">
-          {/* APCS Window */}
-          {activeApp === "apcs" && (
-            <div className="apcs-sim-surface rounded border border-[#64748b] overflow-hidden shadow-2xl flex-1 flex flex-col justify-between relative">
-              {/* Linux window chrome */}
-              <div className="flex items-center justify-between bg-[#1e242c] px-3 py-1 text-xs text-white">
-                <div className="flex items-center gap-2">
-                  <span className="rounded bg-white px-1 text-[9px] font-black text-[#1e6f50]">
-                    APCS
+              {downloadedIdxs.map((idx) => (
+                <button
+                  key={`desk-pdf-${idx}`}
+                  type="button"
+                  onClick={() => {
+                    setActivePdfIdx(idx);
+                    setActiveApp("pdf");
+                  }}
+                  className="flex flex-col items-center gap-1 w-[84px] p-1.5 rounded-[2px] text-[11px] text-[#f0f0f0] hover:bg-white/15"
+                >
+                  <PdfFileIconSvg className="w-11 h-11" />
+                  <span className="text-center leading-tight">
+                    程式實作題{idx + 1}.pdf
                   </span>
-                  <span className="font-medium">APCS</span>
+                </button>
+              ))}
+
+              <button
+                type="button"
+                onClick={() => setActiveApp("backup")}
+                className="flex flex-col items-center gap-1 w-[84px] p-1.5 rounded-[2px] text-[11px] text-[#f0f0f0] hover:bg-white/15"
+              >
+                <BackupFolderSvg className="w-11 h-11" />
+                <span>backup</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setActiveApp("apcs")}
+                className="flex flex-col items-center gap-1 w-[84px] p-1.5 rounded-[2px] text-[11px] text-[#f0f0f0] hover:bg-white/15"
+              >
+                <span className="w-11 h-11 p-1 flex items-center justify-center rounded-[3px] bg-white shadow">
+                  <ApcsBrandMark size="fit" />
+                </span>
+                <span>APCS</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setActiveApp("idle")}
+                className="flex flex-col items-center gap-1 w-[84px] p-1.5 rounded-[2px] text-[11px] text-[#f0f0f0] hover:bg-white/15"
+              >
+                <IdleIconSvg className="w-11 h-11" />
+                <span>IDLE</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setActiveApp("codeblocks")}
+                className="flex flex-col items-center gap-1 w-[84px] p-1.5 rounded-[2px] text-[11px] text-[#f0f0f0] hover:bg-white/15"
+              >
+                <CodeBlocksIconSvg className="w-11 h-11" />
+                <span>CodeBlocks</span>
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Maximized APCS Window (PDF p.4, p.5, p.8, p.9, p.10) */}
+        {activeApp === "apcs" && (
+          <div className="apcs-sim-surface flex-1 flex flex-col justify-between relative min-h-[650px]">
+            {/* XFCE Linux Titlebar */}
+            <div className="apcs-xfce-titlebar flex items-center justify-between px-2 py-[3px] text-[11px] select-none">
+              <div className="flex items-center gap-1.5">
+                <span className="bg-white rounded-[1px] px-[2px] inline-flex items-center">
+                  <ApcsBrandMark size="xs" />
+                </span>
+                <span className="font-medium">APCS</span>
+              </div>
+              <div className="flex items-center gap-0.5">
+                <button
+                  type="button"
+                  onClick={() => setActiveApp(null)}
+                  title="縮小至工作列顯示桌面（PDF p.5–6）"
+                  aria-label="最小化 APCS"
+                  className="p-0.5 hover:bg-white/15 rounded-sm"
+                >
+                  <Minus className="w-3 h-3" />
+                </button>
+                <span className="p-0.5 opacity-70" aria-hidden="true">
+                  <Square className="w-2.5 h-2.5" />
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setActiveApp(null)}
+                  title="回到桌面"
+                  aria-label="回到桌面"
+                  className="p-0.5 hover:bg-[#c9302c] rounded-sm"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              </div>
+            </div>
+
+            {stage === "notice" && (
+              <div className="flex-1 bg-white flex flex-col items-center justify-between px-4 py-10">
+                <div className="w-full max-w-2xl space-y-4">
+                  <div className="flex flex-col sm:flex-row items-center justify-center gap-3 text-center sm:text-left">
+                    <ApcsBrandMark size="md" />
+                    <div className="leading-tight">
+                      <div className="text-2xl sm:text-[28px] font-bold text-[#3f3f46]">
+                        大學程式設計先修檢測
+                      </div>
+                      <div className="text-xs sm:text-[13px] text-[#52525b]">
+                        Advanced Placement Computer Science
+                      </div>
+                    </div>
+                  </div>
+                  <div className="text-center space-y-1">
+                    <div className="text-xl font-black text-[#111827]">程式實作</div>
+                    <div className="text-sm font-bold text-[#111827]">題數：3題</div>
+                    <div className="text-xs font-bold text-[#dc2626] pt-1">
+                      檢測注意事項
+                    </div>
+                  </div>
+                  <ol className="mx-auto max-w-[560px] list-decimal list-inside space-y-1 text-[11px] leading-relaxed text-[#1f2937]">
+                    {PRACTICAL_RULES.map((rule, i) => (
+                      <li key={i}>{rule}</li>
+                    ))}
+                  </ol>
                 </div>
                 <button
                   type="button"
-                  onClick={() => setActiveApp("idle")}
-                  title="縮至工作列並開啟 IDLE"
-                  className="rounded p-0.5 hover:bg-white/15"
+                  onClick={() => setStage("workspace")}
+                  className="apcs-win-btn mt-6 px-10 py-1.5 text-sm font-medium"
                 >
-                  <Minus className="h-3.5 w-3.5" />
+                  開始檢測並開始計時
                 </button>
               </div>
+            )}
 
-              {stage === "notice" && (
-                <div className="flex-1 bg-white flex flex-col items-center justify-between px-4 py-8">
-                  <div className="w-full max-w-2xl space-y-4">
-                    <div className="flex flex-col sm:flex-row items-center justify-center gap-3 text-center sm:text-left">
-                      <ApcsBrandMark />
-                      <div>
-                        <div className="text-xl sm:text-2xl font-bold text-[#334155]">
-                          大學程式設計先修檢測
-                        </div>
-                        <div className="text-xs text-[#475569]">
-                          Advanced Placement Computer Science
-                        </div>
-                      </div>
-                    </div>
-                    <div className="text-center space-y-1">
-                      <div className="text-xl font-black text-[#111827]">程式實作</div>
-                      <div className="text-sm font-bold text-[#111827]">題數：3題</div>
-                      <div className="text-xs font-bold text-[#dc2626]">檢測注意事項</div>
-                    </div>
-                    <ol className="mx-auto max-w-xl list-decimal list-inside space-y-1 text-[11px] leading-relaxed text-[#1f2937]">
-                      {PRACTICAL_RULES.map((rule, i) => (
-                        <li key={i}>{rule}</li>
-                      ))}
-                    </ol>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setStage("workspace")}
-                    className="apcs-win-btn mt-5 px-8 py-2 text-sm font-medium"
-                  >
-                    開始檢測並開始計時
-                  </button>
-                </div>
-              )}
-
-              {stage === "workspace" && (
-                <div className="flex-1 bg-[#f5f6f8] flex flex-col min-w-0">
-                  <div className="text-center py-1 text-xs font-bold text-[#111827] border-b border-[#cbd5e1] bg-white tabular-nums">
+            {stage === "workspace" && (
+              <div className="flex-1 bg-[#f3f3f3] flex flex-col min-w-0 justify-between">
+                <div>
+                  {/* Centered countdown */}
+                  <div className="text-center py-[3px] text-[11px] font-bold text-[#111827] tabular-nums">
                     距離檢測時間結束尚有{formatApcsTimeLeft(remainingSec)}
                   </div>
-                  <div className="border-b border-[#cbd5e1] bg-white px-3 py-1.5 text-[10px] leading-snug text-[#374151]">
-                    <div className="font-bold">說明：</div>
-                    <div>1. 下載題目後，可點選左上角桌面工具列或圖示開啟 IDLE / CodeBlocks 寫程式，寫完記得存進桌面 <strong>backup</strong> 資料夾。</div>
-                    <div>2. <strong>上傳前請先切換語言下拉選單</strong>（預設是 C Files (*.c)，直接上傳會看不到 .py / .cpp）。檔名不可含中文。</div>
+
+                  {/* Exact 5 official verbatim rules from PDF p.5 / p.8 */}
+                  <div className="px-2.5 pb-1.5 text-[10px] leading-[1.35] text-[#222222]">
+                    <div>說明：</div>
+                    <div>
+                      1.下載題目後，可點選本系統右上角&quot;-&quot;圖示縮小至工作列後，即可透過桌面上所提供的編輯工具作答。建議一次只使用一種工具作答，避免因系統資源有限，而造成不穩定現象。
+                    </div>
+                    <div>
+                      2.檔案上傳的檔名須與題目要求完全符合，大小寫亦一致。副檔名須與所使用的程式語言各自為.c、.cpp、.java或.py。
+                    </div>
+                    <div>
+                      3.欲將程式碼上傳前，請先選擇所使用的程式語言，再點擊上傳程式碼按鈕，選擇要上傳的作答程式碼檔案即可。若通過驗證，將無法顯示你剛剛的作答程式碼結果，請勿上傳執行檔。
+                    </div>
+                    <div>
+                      4.使用JAVA語言作答，class 名稱須與題目要求完全符合(大小寫亦一致)，且請勿使用package。
+                    </div>
+                    <div>5.所上傳的程式碼及註解不允許含有中文或全形字元。</div>
                   </div>
 
-                  {/* 3 Problem Columns (PDF p.5 & p.8) */}
-                  <div className="grid grid-cols-1 lg:grid-cols-3 gap-2.5 p-2.5 flex-1">
+                  {/* Borderless 3-column layout matching PDF p.5 & p.8 */}
+                  <div className="grid grid-cols-1 lg:grid-cols-3 gap-2 px-2.5 py-1">
                     {[0, 1, 2].map((pIdx) => {
                       const prob = problems[pIdx];
+                      const isFocused = focusedProbIdx === pIdx;
                       return (
                         <div
                           key={pIdx}
-                          className="flex flex-col gap-1.5 rounded border border-[#cbd5e1] bg-white p-2 min-w-0"
+                          onClick={() => setFocusedProbIdx(pIdx)}
+                          className="flex flex-col gap-1 min-w-0"
                         >
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="text-xs font-extrabold text-[#1d4ed8]">
+                          <div className="flex items-baseline justify-between gap-2">
+                            <span className="text-[14px] font-bold text-[#1d4ed8]">
                               第{pIdx + 1}題
                             </span>
                             {prob && (
-                              <span className="text-[10px] text-[#64748b] truncate">
+                              <span className="text-[10px] text-[#6b7280] truncate">
                                 {prob.code} · {prob.title}
                               </span>
                             )}
@@ -574,7 +671,7 @@ export function PracticalExamDesktop({
                           <button
                             type="button"
                             onClick={() => handleDownloadProblem(pIdx)}
-                            className="apcs-win-btn w-fit px-3 py-0.5 text-[11px] font-medium"
+                            className="apcs-win-btn w-fit px-3 py-[2px] text-[11px]"
                           >
                             題目下載
                           </button>
@@ -591,7 +688,7 @@ export function PracticalExamDesktop({
                                   return next;
                                 });
                               }}
-                              className="apcs-win-input flex-1 min-w-0 px-1.5 py-0.5 text-[11px]"
+                              className="apcs-win-btn flex-1 min-w-0 px-1.5 py-[2px] text-[11px] bg-white"
                             >
                               {APCS_LANG_OPTIONS.map((opt) => (
                                 <option key={opt.key} value={opt.key}>
@@ -603,342 +700,558 @@ export function PracticalExamDesktop({
                               type="button"
                               disabled={uploadingBusy}
                               onClick={() => openChooser(pIdx)}
-                              className="apcs-win-btn px-2.5 py-0.5 text-[11px] font-medium shrink-0"
+                              className="apcs-win-btn px-2.5 py-[2px] text-[11px] shrink-0"
                             >
                               {uploadingBusy ? "驗證中…" : "上傳程式碼"}
                             </button>
                           </div>
 
-                          <div className="text-[10px] text-[#4b5563]">
-                            程式碼預覽{uploadedNames[pIdx] ? `（${uploadedNames[pIdx]}）` : ""}
+                          <div className="text-[10px] text-[#333333]">
+                            程式碼預覽
+                            {uploadedNames[pIdx] ? `（${uploadedNames[pIdx]}）` : ""}
                           </div>
-                          <pre className="flex-1 min-h-[120px] max-h-[160px] overflow-auto rounded border border-[#cbd5e1] bg-[#fafafa] p-2 font-code text-[11px] leading-snug text-[#111827] whitespace-pre">
+                          <pre
+                            className={`m-0 min-h-[168px] max-h-[210px] overflow-auto bg-white p-1.5 font-mono text-[11px] leading-[1.4] text-[#111111] whitespace-pre ${
+                              isFocused
+                                ? "border-2 border-[#38bdf8]"
+                                : "border border-[#b0b0b0]"
+                            }`}
+                          >
                             {uploadedCode[pIdx] ?? ""}
                           </pre>
                         </div>
                       );
                     })}
                   </div>
+                </div>
 
-                  {/* Pre-execution Results Table (PDF p.8) */}
-                  <div className="border-t border-[#cbd5e1] bg-white px-2.5 py-2 space-y-1.5">
-                    <div className="flex flex-wrap items-center gap-3 text-[11px] text-[#111827]">
-                      <span className="font-bold">程式碼預執行結果：</span>
-                      {[0, 1, 2].map((idx) => (
-                        <label key={idx} className="inline-flex items-center gap-1 cursor-pointer">
-                          <input
-                            type="radio"
-                            name="exec-filter"
-                            checked={execTabIdx === idx}
-                            onChange={() => setExecTabIdx(idx)}
-                            className="accent-[#1d4ed8]"
-                          />
-                          <span>第{idx + 1}題</span>
-                        </label>
-                      ))}
-                      {uploadingBusy && (
-                        <span className="inline-flex items-center gap-1 text-[#1d4ed8] font-bold">
-                          <Loader2 className="h-3 w-3 animate-spin" />
-                          正在編譯並驗證範例測資…
-                        </span>
-                      )}
-                    </div>
+                {/* Pre-execution Results Table (PDF p.8) */}
+                <div className="px-2.5 pt-2 pb-2 space-y-1.5">
+                  <div className="flex flex-wrap items-center gap-3 text-[11px] text-[#111827]">
+                    <span>程式碼預執行結果</span>
+                    {[0, 1, 2].map((idx) => (
+                      <label
+                        key={idx}
+                        className="inline-flex items-center gap-1 cursor-pointer"
+                      >
+                        <input
+                          type="radio"
+                          name="exec-filter"
+                          checked={execTabIdx === idx}
+                          onChange={() => setExecTabIdx(idx)}
+                          className="accent-[#1d4ed8]"
+                        />
+                        <span>第{idx + 1}題</span>
+                      </label>
+                    ))}
+                    {uploadingBusy && (
+                      <span className="inline-flex items-center gap-1 text-[#1d4ed8] font-bold">
+                        <Loader2 className="h-3 w-3 animate-spin" />
+                        正在編譯並驗證範例測資…
+                      </span>
+                    )}
+                  </div>
 
-                    <div className="overflow-x-auto rounded border border-[#cbd5e1] max-h-[120px]">
-                      <table className="w-full text-left text-[11px] border-collapse">
-                        <thead className="bg-[#f1f5f9] border-b border-[#cbd5e1] text-[#334155]">
+                  <div className="overflow-x-auto border border-[#b0b0b0] bg-white min-h-[120px] max-h-[155px]">
+                    <table className="w-full text-left text-[11px] border-collapse">
+                      <thead className="bg-[#eaeaea] border-b border-[#c8c8c8] text-[#222222]">
+                        <tr>
+                          <th className="px-2 py-[3px] border-r border-[#cccccc] font-normal text-center w-[52px]">
+                            序號
+                          </th>
+                          <th className="px-2 py-[3px] border-r border-[#cccccc] font-normal text-center w-[52px]">
+                            題號
+                          </th>
+                          <th className="px-2 py-[3px] border-r border-[#cccccc] font-normal w-[125px]">
+                            語言
+                          </th>
+                          <th className="px-2 py-[3px] border-r border-[#cccccc] font-normal w-[140px]">
+                            執行
+                          </th>
+                          <th className="px-2 py-[3px] border-r border-[#cccccc] font-normal">
+                            執行結果
+                          </th>
+                          <th className="px-2 py-[3px] font-normal w-[145px]">
+                            時間
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {visibleExecRows.length === 0 ? (
                           <tr>
-                            <th className="px-2 py-1">序號</th>
-                            <th className="px-2 py-1">題號</th>
-                            <th className="px-2 py-1">語言</th>
-                            <th className="px-2 py-1">執行</th>
-                            <th className="px-2 py-1">執行結果</th>
-                            <th className="px-2 py-1">時間</th>
+                            <td
+                              colSpan={6}
+                              className="py-8 text-center text-[#777777]"
+                            >
+                              No content in table
+                            </td>
                           </tr>
-                        </thead>
-                        <tbody>
-                          {visibleExecRows.length === 0 ? (
-                            <tr>
+                        ) : (
+                          visibleExecRows.map((row) => (
+                            <tr
+                              key={`${row.seq}-${row.action}`}
+                              className="border-b border-[#eeeeee]"
+                            >
+                              <td className="px-2 py-[2px] text-center border-r border-[#eeeeee] tabular-nums">
+                                {row.seq}
+                              </td>
+                              <td className="px-2 py-[2px] text-center border-r border-[#eeeeee] tabular-nums">
+                                {row.qNum}
+                              </td>
+                              <td className="px-2 py-[2px] border-r border-[#eeeeee] whitespace-nowrap">
+                                {row.langLabel}
+                              </td>
+                              <td className="px-2 py-[2px] border-r border-[#eeeeee] whitespace-nowrap">
+                                {row.action}
+                              </td>
                               <td
-                                colSpan={6}
-                                className="py-4 text-center text-[#9ca3af]"
+                                className={`px-2 py-[2px] border-r border-[#eeeeee] ${
+                                  row.ok ? "text-[#111111]" : "text-[#cc0000] font-bold"
+                                }`}
                               >
-                                No content in table
+                                {row.result}
+                              </td>
+                              <td className="px-2 py-[2px] tabular-nums whitespace-nowrap">
+                                {row.time}
                               </td>
                             </tr>
-                          ) : (
-                            visibleExecRows.map((row) => (
-                              <tr
-                                key={`${row.seq}-${row.action}`}
-                                className="border-b border-[#e5e7eb]"
-                              >
-                                <td className="px-2 py-1 tabular-nums">{row.seq}</td>
-                                <td className="px-2 py-1 tabular-nums">{row.qNum}</td>
-                                <td className="px-2 py-1 whitespace-nowrap">{row.langLabel}</td>
-                                <td className="px-2 py-1 whitespace-nowrap">{row.action}</td>
-                                <td
-                                  className={`px-2 py-1 font-bold ${
-                                    row.ok ? "text-[#15803d]" : "text-[#dc2626]"
-                                  }`}
-                                >
-                                  {row.result}
-                                </td>
-                                <td className="px-2 py-1 tabular-nums whitespace-nowrap">
-                                  {row.time}
-                                </td>
-                              </tr>
-                            ))
-                          )}
-                        </tbody>
-                      </table>
-                    </div>
+                          ))
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
 
-                    <div className="text-center pt-1">
+                  <div className="text-center pt-1">
+                    <button
+                      type="button"
+                      onClick={() => setStage("confirm")}
+                      className="apcs-win-btn px-6 py-1 text-[11px]"
+                    >
+                      結束作答，送出答案
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {stage === "confirm" && (
+              <div className="flex-1 bg-[#f2f2f2] flex flex-col items-center justify-center px-6 py-12 space-y-6">
+                <div className="w-full max-w-2xl grid grid-cols-3 gap-4 text-sm">
+                  {[0, 1, 2].map((idx) => (
+                    <div key={idx} className="flex items-center gap-2">
+                      <span className="font-bold text-[#111827]">Q{idx + 1}:</span>
+                      <span className="text-[#1d4ed8] font-bold">
+                        {uploadedCode[idx] ? "已作答" : ""}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+                <div className="w-full max-w-2xl space-y-1 text-xs sm:text-sm text-[#111827]">
+                  <div>尚有{unansweredCount}題未作答</div>
+                  <div>距離結束時間尚有{formatApcsTimeLeft(remainingSec)}</div>
+                  <div>繳交送出後將不得再作答，請確認是否結束作答。</div>
+                </div>
+                <div className="flex flex-wrap gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setStage("workspace")}
+                    className="apcs-win-btn px-4 py-1 text-xs font-medium"
+                  >
+                    返回題目列表繼續作答
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onMilestone?.("p_submit");
+                      setStage("finished");
+                    }}
+                    className="apcs-win-btn px-4 py-1 text-xs font-medium"
+                  >
+                    確定結束作答
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {stage === "finished" && (
+              <div className="flex-1 bg-[#f2f2f2] flex flex-col items-center justify-center px-4 py-16 gap-6">
+                <div className="text-lg sm:text-xl font-medium text-[#111827] space-y-1">
+                  <div>檢測結束。</div>
+                  <div>請依監試人員指示離場。</div>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleResetPractical}
+                  className="apcs-win-btn px-4 py-1 text-xs font-medium"
+                >
+                  重新練習實作流程
+                </button>
+              </div>
+            )}
+
+            <StatusBar />
+
+            {/* PDF Download Dialog (PDF p.5 bottom) */}
+            {downloadDialogIdx !== null && (
+              <div className="absolute inset-0 z-30 flex items-center justify-center bg-black/30 p-4">
+                <div className="w-full max-w-[280px] border border-[#707070] bg-[#f3f4f6] shadow-2xl overflow-hidden">
+                  <div className="bg-[#e5e7eb] border-b border-[#d1d5db] px-2.5 py-1 text-[11px] font-medium text-[#111827] flex items-center justify-between">
+                    <span>訊息</span>
+                    <button
+                      type="button"
+                      onClick={() => setDownloadDialogIdx(null)}
+                      aria-label="關閉"
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  </div>
+                  <div className="p-4 space-y-4 text-[11px] text-[#111827]">
+                    <p>題目已儲存於桌面。（程式實作題{downloadDialogIdx + 1}.pdf）</p>
+                    <div className="flex justify-end gap-2">
                       <button
                         type="button"
-                        onClick={() => setStage("confirm")}
-                        className="apcs-win-btn px-5 py-1 text-xs font-medium"
+                        onClick={() => setDownloadDialogIdx(null)}
+                        className="apcs-win-btn px-3 py-1"
                       >
-                        結束作答，送出答案
+                        取消
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActivePdfIdx(downloadDialogIdx);
+                          setDownloadDialogIdx(null);
+                          setActiveApp("pdf");
+                        }}
+                        className="apcs-win-btn px-3 py-1 font-medium"
+                      >
+                        開啟檔案，並關閉此視窗
                       </button>
                     </div>
                   </div>
                 </div>
-              )}
+              </div>
+            )}
 
-              {stage === "confirm" && (
-                <div className="flex-1 bg-[#f0f0f0] flex flex-col items-center justify-center px-6 py-12 space-y-6">
-                  <div className="w-full max-w-2xl grid grid-cols-3 gap-4 text-sm">
-                    {[0, 1, 2].map((idx) => (
-                      <div key={idx} className="flex items-center gap-2">
-                        <span className="font-bold text-[#111827]">Q{idx + 1}:</span>
-                        <span className="text-[#1d4ed8] font-bold">
-                          {uploadedCode[idx] ? "已作答" : ""}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                  <div className="w-full max-w-2xl space-y-1 text-xs sm:text-sm text-[#111827]">
-                    <div>尚有{unansweredCount}題未作答</div>
-                    <div>距離結束時間尚有{formatApcsTimeLeft(remainingSec)}</div>
-                    <div>繳交送出後將不得再作答，請確認是否結束作答。</div>
-                  </div>
-                  <div className="flex flex-wrap gap-3">
-                    <button
-                      type="button"
-                      onClick={() => setStage("workspace")}
-                      className="apcs-win-btn px-4 py-1.5 text-xs font-medium"
-                    >
-                      返回題目列表繼續作答
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        onMilestone?.("p_submit");
-                        setStage("finished");
-                      }}
-                      className="apcs-win-btn px-4 py-1.5 text-xs font-medium"
-                    >
-                      確定結束作答
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              {stage === "finished" && (
-                <div className="flex-1 bg-[#f0f0f0] flex flex-col items-center justify-center px-4 py-16 gap-6">
-                  <div className="text-lg sm:text-xl font-medium text-[#111827] space-y-1">
-                    <div>檢測結束。</div>
-                    <div>請依監試人員指示離場。</div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={handleResetPractical}
-                    className="apcs-win-btn px-4 py-1.5 text-xs font-medium"
-                  >
-                    重新練習實作流程
-                  </button>
-                </div>
-              )}
-
-              <StatusBar />
-
-              {/* PDF Download Dialog (PDF p.5 bottom) */}
-              {downloadDialogIdx !== null && (
-                <div className="absolute inset-0 z-30 flex items-center justify-center bg-black/35 p-4">
-                  <div className="w-full max-w-xs rounded border border-[#9aa1ab] bg-[#f3f4f6] shadow-2xl overflow-hidden">
-                    <div className="bg-[#d1d5db] px-3 py-1 text-xs font-bold text-[#111827]">
-                      訊息
-                    </div>
-                    <div className="p-4 space-y-4 text-xs text-[#111827]">
-                      <p>題目已儲存於桌面。（程式實作題{downloadDialogIdx + 1}.pdf）</p>
-                      <div className="flex justify-end gap-2">
-                        <button
-                          type="button"
-                          onClick={() => setDownloadDialogIdx(null)}
-                          className="apcs-win-btn px-3 py-1"
-                        >
-                          取消
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setActivePdfIdx(downloadDialogIdx);
-                            setDownloadDialogIdx(null);
-                            setActiveApp("pdf");
-                          }}
-                          className="apcs-win-btn px-3 py-1 font-bold"
-                        >
-                          開啟檔案，並關閉此視窗
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {/* GTK File Chooser Modal (PDF p.7) */}
-              {chooserProbIdx !== null && (
-                <div className="absolute inset-0 z-40 flex items-center justify-center bg-black/45 p-3">
-                  <div className="w-full max-w-xl rounded border border-[#64748b] bg-[#f6f5f4] shadow-2xl overflow-hidden text-[#111827]">
-                    <div className="flex items-center justify-between bg-[#2d333b] px-3 py-1.5 text-xs text-white">
-                      <span>選取第{chooserProbIdx + 1}題程式檔案</span>
+            {/* Authentic Ubuntu/GTK File Chooser Modal (PDF p.7) */}
+            {chooserProbIdx !== null && (
+              <div className="absolute inset-0 z-40 flex items-center justify-center bg-black/45 p-3">
+                <div className="w-full max-w-[680px] border border-[#444444] bg-[#f6f5f4] shadow-2xl overflow-hidden text-[#111827] flex flex-col">
+                  {/* Dark GTK Titlebar */}
+                  <div className="apcs-xfce-titlebar flex items-center justify-between px-2.5 py-1 text-[11px] select-none">
+                    <span className="w-10" />
+                    <span className="font-medium">
+                      選取第{chooserProbIdx + 1}題程式檔案
+                    </span>
+                    <div className="flex items-center gap-1">
+                      <Minus className="w-3 h-3 opacity-70" />
+                      <Square className="w-2.5 h-2.5 opacity-70" />
                       <button
                         type="button"
                         onClick={() => setChooserProbIdx(null)}
                         aria-label="關閉檔案選取視窗"
                       >
-                        <X className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
-                    <div className="flex items-center gap-1.5 border-b border-[#d1d5db] bg-[#ededed] px-3 py-1.5 text-[11px]">
-                      <span className="rounded bg-white border border-[#cbd5e1] px-2 py-0.5">
-                        user ▶ Desktop ▶ backup
-                      </span>
-                      <span className="ml-auto rounded border border-[#94a3b8] bg-white px-2 py-0.5 font-code text-[10px]">
-                        篩選：{chooserLangMeta.label}
-                      </span>
-                    </div>
-
-                    <div className="p-3 space-y-2.5 min-h-[190px] bg-white">
-                      {filteredBackupFiles.length === 0 ? (
-                        <div className="rounded border border-[#f59e0b]/50 bg-[#fffbeb] p-3 text-xs text-[#92400e] space-y-1">
-                          <div className="font-bold">
-                            backup 資料夾裡目前沒有符合「{chooserLangMeta.label}」的檔案！
-                          </div>
-                          {backupFiles.length > 0 ? (
-                            <p>
-                              偵測到其他檔案：{backupFiles.map((f) => f.name).join("、")}。
-                              如果你存的是 .py 或 .cpp，請先關掉視窗把語言下拉選單切到對應語言！
-                            </p>
-                          ) : (
-                            <p>
-                              請先點左側桌面的「IDLE」或「CodeBlocks」，把程式存檔進 backup 資料夾再回來上傳。
-                            </p>
-                          )}
-                        </div>
-                      ) : (
-                        <div className="space-y-1">
-                          {filteredBackupFiles.map((f) => {
-                            const selected = chooserPickedName === f.name;
-                            return (
-                              <button
-                                key={f.name}
-                                type="button"
-                                onClick={() => {
-                                  setChooserPickedName(f.name);
-                                  setChooserWarn(null);
-                                }}
-                                className={`w-full flex items-center justify-between gap-3 rounded px-3 py-1.5 text-xs ${
-                                  selected
-                                    ? "bg-[#2563eb] text-white font-bold"
-                                    : "hover:bg-[#f1f5f9] text-[#111827]"
-                                }`}
-                              >
-                                <span className="font-code">{f.name}</span>
-                                <span className="text-[10px] opacity-80">
-                                  {f.content.length} bytes · {f.updatedAt}
-                                </span>
-                              </button>
-                            );
-                          })}
-                        </div>
-                      )}
-                      {chooserWarn && (
-                        <div className="rounded border border-[#dc2626]/50 bg-[#fef2f2] px-3 py-2 text-xs font-bold text-[#b91c1c]">
-                          {chooserWarn}
-                        </div>
-                      )}
-                    </div>
-
-                    <div className="flex items-center justify-end gap-2 border-t border-[#d1d5db] bg-[#ededed] px-3 py-2">
-                      <button
-                        type="button"
-                        onClick={() => setChooserProbIdx(null)}
-                        className="apcs-win-btn px-3 py-1 text-xs"
-                      >
-                        Cancel
-                      </button>
-                      <button
-                        type="button"
-                        disabled={!chooserPickedName}
-                        onClick={() => void confirmUploadFromChooser()}
-                        className="apcs-win-btn px-4 py-1 text-xs font-bold"
-                      >
-                        Open
+                        <X className="w-3 h-3" />
                       </button>
                     </div>
                   </div>
+
+                  {/* Two-column GTK body */}
+                  <div className="flex min-h-[300px]">
+                    {/* Left Places Sidebar (PDF p.7) */}
+                    <aside className="hidden sm:flex flex-col w-[138px] shrink-0 bg-white border-r border-[#d0d0d0] py-1 text-[11px] text-[#222222] select-none">
+                      {GTK_PLACES.map(({ key, label, icon: Icon }) => {
+                        const isDesk = key === "desktop" && chooserFolder === "Desktop";
+                        return (
+                          <button
+                            key={key}
+                            type="button"
+                            onClick={() => {
+                              if (key === "desktop") setChooserFolder("Desktop");
+                              else setChooserFolder("backup");
+                            }}
+                            className={`flex items-center gap-2 px-2.5 py-[4px] text-left ${
+                              isDesk
+                                ? "bg-[#e8e8e8] font-medium"
+                                : "hover:bg-[#f0f0f0]"
+                            }`}
+                          >
+                            <Icon className="w-3.5 h-3.5 shrink-0 text-[#555555]" />
+                            <span className="truncate">{label}</span>
+                          </button>
+                        );
+                      })}
+                      <div className="mt-auto border-t border-[#e0e0e0] px-2.5 py-1.5 flex items-center gap-1.5 text-[#555555]">
+                        <Plus className="w-3.5 h-3.5" />
+                        <span>Other Locations</span>
+                      </div>
+                    </aside>
+
+                    {/* Right file browser */}
+                    <div className="flex-1 flex flex-col bg-white min-w-0">
+                      {/* Breadcrumb bar */}
+                      <div className="flex items-center gap-1 bg-[#f0f0f0] border-b border-[#d0d0d0] px-2 py-1 text-[11px]">
+                        <button
+                          type="button"
+                          onClick={() => setChooserFolder("Desktop")}
+                          className="p-0.5 rounded hover:bg-[#dedede]"
+                          aria-label="上一層"
+                        >
+                          <ChevronLeft className="w-3.5 h-3.5" />
+                        </button>
+                        <div className="flex items-center gap-1 rounded-[2px] border border-[#c8c8c8] bg-white px-2 py-[2px] flex-1 min-w-0">
+                          <Home className="w-3 h-3 text-[#555555] shrink-0" />
+                          <span className="text-[#444444]">user</span>
+                          <span className="text-[#999999]">/</span>
+                          <button
+                            type="button"
+                            onClick={() => setChooserFolder("Desktop")}
+                            className={`hover:underline ${
+                              chooserFolder === "Desktop" ? "font-bold text-[#111111]" : ""
+                            }`}
+                          >
+                            Desktop
+                          </button>
+                          {chooserFolder === "backup" && (
+                            <>
+                              <span className="text-[#999999]">/</span>
+                              <span className="font-bold text-[#111111]">backup</span>
+                            </>
+                          )}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setChooserFolder("backup")}
+                          className="p-0.5 rounded hover:bg-[#dedede]"
+                          aria-label="進入 backup"
+                        >
+                          <ChevronRight className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+
+                      {/* 4-column GTK File Table */}
+                      <div className="flex-1 overflow-y-auto">
+                        <table className="w-full text-left text-[11px] border-collapse">
+                          <thead className="bg-[#f5f5f5] border-b border-[#d8d8d8] text-[#333333]">
+                            <tr>
+                              <th className="px-2.5 py-1 font-normal">Name</th>
+                              <th className="px-2 py-1 font-normal text-right w-[76px]">
+                                Size
+                              </th>
+                              <th className="px-2 py-1 font-normal w-[60px]">Type</th>
+                              <th className="px-2 py-1 font-normal w-[68px]">
+                                Modified
+                              </th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {chooserFolder === "Desktop" ? (
+                              <>
+                                <tr
+                                  onClick={() => setChooserFolder("backup")}
+                                  className="cursor-pointer hover:bg-[#eef4fb]"
+                                >
+                                  <td className="px-2.5 py-1 flex items-center gap-1.5">
+                                    <BackupFolderSvg className="w-4 h-4 shrink-0" />
+                                    <span>backup</span>
+                                  </td>
+                                  <td className="px-2 py-1 text-right text-[#666666]">
+                                    —
+                                  </td>
+                                  <td className="px-2 py-1 text-[#666666]">Folder</td>
+                                  <td className="px-2 py-1 text-[#666666]">—</td>
+                                </tr>
+                                {downloadedIdxs.map((idx) => (
+                                  <tr key={idx} className="text-[#666666]">
+                                    <td className="px-2.5 py-1 flex items-center gap-1.5">
+                                      <PdfFileIconSvg className="w-4 h-4 shrink-0" />
+                                      <span>程式實作題{idx + 1}.pdf</span>
+                                    </td>
+                                    <td className="px-2 py-1 text-right">PDF</td>
+                                    <td className="px-2 py-1">PDF</td>
+                                    <td className="px-2 py-1">{shortClock}</td>
+                                  </tr>
+                                ))}
+                              </>
+                            ) : filteredBackupFiles.length === 0 ? (
+                              <tr>
+                                <td colSpan={4} className="p-4">
+                                  <div className="rounded border border-[#f59e0b]/50 bg-[#fffbeb] p-3 text-[11px] text-[#92400e] space-y-1">
+                                    <div className="font-bold">
+                                      backup 資料夾內沒有符合「{chooserLangMeta.label}」的檔案
+                                    </div>
+                                    {backupFiles.length > 0 ? (
+                                      <p>
+                                        偵測到：{backupFiles.map((f) => f.name).join("、")}
+                                        。若你存的是 .py 或 .cpp，請先關掉並切換語言下拉選單！
+                                      </p>
+                                    ) : (
+                                      <p>
+                                        請先按工作列的「IDLE」或「Code::Blocks」，將程式存檔進 backup 資料夾。
+                                      </p>
+                                    )}
+                                  </div>
+                                </td>
+                              </tr>
+                            ) : (
+                              filteredBackupFiles.map((f) => {
+                                const selected = chooserPickedName === f.name;
+                                return (
+                                  <tr
+                                    key={f.name}
+                                    onClick={() => {
+                                      setChooserPickedName(f.name);
+                                      setChooserWarn(null);
+                                    }}
+                                    onDoubleClick={() => {
+                                      setChooserPickedName(f.name);
+                                      void confirmUploadFromChooser();
+                                    }}
+                                    className={`cursor-pointer ${
+                                      selected ? "apcs-gtk-sel" : "hover:bg-[#eef4fb]"
+                                    }`}
+                                  >
+                                    <td className="px-2.5 py-1 flex items-center gap-1.5 font-mono">
+                                      <span
+                                        className={`inline-block w-3 h-3.5 rounded-[1px] shrink-0 ${
+                                          selected ? "bg-white/95" : "bg-[#3b82f6]"
+                                        }`}
+                                      />
+                                      <span>{f.name}</span>
+                                    </td>
+                                    <td className="px-2 py-1 text-right tabular-nums">
+                                      {f.content.length} bytes
+                                    </td>
+                                    <td className="px-2 py-1">Text</td>
+                                    <td className="px-2 py-1 tabular-nums">
+                                      {f.updatedAt.slice(0, 5)}
+                                    </td>
+                                  </tr>
+                                );
+                              })
+                            )}
+                          </tbody>
+                        </table>
+
+                        {chooserWarn && (
+                          <div className="m-2 rounded border border-[#dc2626]/50 bg-[#fef2f2] px-3 py-2 text-[11px] font-bold text-[#b91c1c]">
+                            {chooserWarn}
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Bottom filter dropdown matching PDF p.7 */}
+                      <div className="flex justify-end px-2 py-1.5 border-t border-[#e0e0e0] bg-[#fafafa]">
+                        <select
+                          aria-label="檔案類型篩選"
+                          value={selectedLangs[chooserProbIdx]}
+                          onChange={(e) => {
+                            const val = e.target.value as ApcsUploadLang;
+                            setSelectedLangs((prev) => {
+                              const next = [...prev];
+                              next[chooserProbIdx] = val;
+                              return next;
+                            });
+                            setChooserPickedName(null);
+                          }}
+                          className="apcs-win-btn bg-white px-2 py-[2px] text-[11px]"
+                        >
+                          {APCS_LANG_OPTIONS.map((opt) => (
+                            <option key={opt.key} value={opt.key}>
+                              {opt.label}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* GTK Footer Buttons (⊗ Cancel / Open) */}
+                  <div className="flex items-center justify-end gap-2 border-t border-[#cccccc] bg-[#ededed] px-3 py-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setChooserProbIdx(null)}
+                      className="apcs-win-btn inline-flex items-center gap-1 px-3 py-[3px] text-[11px]"
+                    >
+                      <span className="inline-flex items-center justify-center w-3.5 h-3.5 rounded-full bg-[#dc2626] text-white text-[9px] font-bold">
+                        ×
+                      </span>
+                      <span>Cancel</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={!chooserPickedName}
+                      onClick={() => void confirmUploadFromChooser()}
+                      className="apcs-win-btn px-4 py-[3px] text-[11px] font-medium"
+                    >
+                      Open
+                    </button>
+                  </div>
                 </div>
-              )}
-            </div>
-          )}
+              </div>
+            )}
+          </div>
+        )}
 
-          {/* Python IDLE Window */}
-          {activeApp === "idle" && (
-            <IdleSimWindow
-              files={files}
-              onSaveFile={handleSaveFile}
-              onRanCode={() => onMilestone?.("p_ide_run")}
-              onClose={() => setActiveApp("apcs")}
-            />
-          )}
+        {/* Authentic Python IDLE (dual Tkinter windows) */}
+        {activeApp === "idle" && (
+          <IdleSimWindow
+            files={files}
+            sampleTrigger={idleSampleTrig}
+            onSaveFile={handleSaveFile}
+            onRanCode={() => onMilestone?.("p_ide_run")}
+            onMinimize={() => setActiveApp(null)}
+            onClose={() => setActiveApp("apcs")}
+          />
+        )}
 
-          {/* Code::Blocks Window */}
-          {activeApp === "codeblocks" && (
-            <CodeBlocksSimWindow
-              files={files}
-              onSaveFile={handleSaveFile}
-              onRanCode={() => onMilestone?.("p_ide_run")}
-              onClose={() => setActiveApp("apcs")}
-            />
-          )}
+        {/* Authentic Code::Blocks 20.03 */}
+        {activeApp === "codeblocks" && (
+          <CodeBlocksSimWindow
+            files={files}
+            sampleTrigger={cbSampleTrig}
+            onSaveFile={handleSaveFile}
+            onRanCode={() => onMilestone?.("p_ide_run")}
+            onMinimize={() => setActiveApp(null)}
+            onClose={() => setActiveApp("apcs")}
+          />
+        )}
 
-          {/* Built-in PDF Viewer Window */}
-          {activeApp === "pdf" && (
-            <div className="apcs-sim-surface rounded border border-[#64748b] overflow-hidden shadow-2xl flex-1 flex flex-col max-h-[600px]">
-              <div className="flex items-center justify-between bg-[#2d333b] px-3 py-1.5 text-xs text-white">
-                <div className="flex items-center gap-2">
-                  <FileText className="h-3.5 w-3.5 text-[#f87171]" />
-                  <span>程式實作題{activePdfIdx + 1}.pdf</span>
-                </div>
+        {/* Built-in PDF Viewer Window */}
+        {activeApp === "pdf" && (
+          <div className="apcs-sim-surface flex-1 flex flex-col max-h-[650px]">
+            <div className="apcs-xfce-titlebar flex items-center justify-between px-2 py-[3px] text-[11px] select-none">
+              <div className="flex items-center gap-1.5">
+                <PdfFileIconSvg className="w-3.5 h-3.5" />
+                <span>程式實作題{activePdfIdx + 1}.pdf</span>
+              </div>
+              <div className="flex items-center gap-0.5">
+                <button
+                  type="button"
+                  onClick={() => setActiveApp(null)}
+                  aria-label="最小化 PDF"
+                  className="p-0.5 hover:bg-white/15 rounded-sm"
+                >
+                  <Minus className="w-3 h-3" />
+                </button>
                 <button
                   type="button"
                   onClick={() => setActiveApp("apcs")}
                   aria-label="關閉 PDF"
-                  className="rounded p-0.5 hover:bg-white/15"
+                  className="p-0.5 hover:bg-[#c9302c] rounded-sm"
                 >
-                  <X className="h-3.5 w-3.5" />
+                  <X className="w-3 h-3" />
                 </button>
               </div>
-              <div className="flex-1 overflow-y-auto bg-white p-5 space-y-4 text-xs sm:text-sm text-[#111827]">
+            </div>
+            <div className="flex-1 overflow-y-auto bg-[#525659] p-4 sm:p-6">
+              <div className="mx-auto max-w-3xl bg-white shadow-2xl p-6 sm:p-8 space-y-4 text-xs sm:text-sm text-[#111827]">
                 {problems[activePdfIdx] ? (
                   <>
                     <div className="border-b border-[#cbd5e1] pb-2 flex flex-wrap items-baseline justify-between gap-2">
                       <h3 className="text-lg font-black">
                         第 {activePdfIdx + 1} 題：{problems[activePdfIdx].title}
                       </h3>
-                      <span className="font-code text-xs text-[#64748b]">
+                      <span className="font-mono text-xs text-[#64748b]">
                         {problems[activePdfIdx].code} · {problems[activePdfIdx].exam_ym}
                       </span>
                     </div>
@@ -989,7 +1302,7 @@ export function PracticalExamDesktop({
                             複製範例輸入
                           </button>
                         </div>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 font-code text-xs">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 font-mono text-xs">
                           <pre className="rounded border border-[#e2e8f0] bg-white p-2 overflow-x-auto">
                             {s.input}
                           </pre>
@@ -1005,120 +1318,211 @@ export function PracticalExamDesktop({
                 )}
               </div>
             </div>
-          )}
+          </div>
+        )}
 
-          {/* backup Folder Window */}
-          {activeApp === "backup" && (
-            <div className="apcs-sim-surface rounded border border-[#64748b] overflow-hidden shadow-2xl flex-1 flex flex-col">
-              <div className="flex items-center justify-between bg-[#2d333b] px-3 py-1.5 text-xs text-white">
-                <div className="flex items-center gap-2">
-                  <Folder className="h-3.5 w-3.5 text-[#eab308]" />
-                  <span>/home/user/Desktop/backup</span>
-                </div>
+        {/* backup Folder Window */}
+        {activeApp === "backup" && (
+          <div className="apcs-sim-surface flex-1 flex flex-col">
+            <div className="apcs-xfce-titlebar flex items-center justify-between px-2 py-[3px] text-[11px] select-none">
+              <div className="flex items-center gap-1.5">
+                <BackupFolderSvg className="w-3.5 h-3.5" />
+                <span>backup - /home/user/Desktop/backup</span>
+              </div>
+              <div className="flex items-center gap-0.5">
+                <button
+                  type="button"
+                  onClick={() => setActiveApp(null)}
+                  aria-label="最小化 backup"
+                  className="p-0.5 hover:bg-white/15 rounded-sm"
+                >
+                  <Minus className="w-3 h-3" />
+                </button>
                 <button
                   type="button"
                   onClick={() => setActiveApp("apcs")}
                   aria-label="關閉 backup"
-                  className="rounded p-0.5 hover:bg-white/15"
+                  className="p-0.5 hover:bg-[#c9302c] rounded-sm"
                 >
-                  <X className="h-3.5 w-3.5" />
+                  <X className="w-3 h-3" />
                 </button>
               </div>
-              <div className="flex-1 bg-white p-4 space-y-3 text-xs text-[#111827]">
-                <p className="text-[#475569]">
-                  考場電腦規定將作答程式存入桌面 <strong>backup</strong> 資料夾，系統會自動備份。
-                </p>
-                {backupFiles.length === 0 ? (
-                  <div className="rounded border border-dashed border-[#cbd5e1] py-10 text-center text-[#64748b]">
-                    資料夾目前是空的，請先到 IDLE 或 CodeBlocks 存檔。
-                  </div>
-                ) : (
-                  <div className="space-y-1.5">
-                    {backupFiles.map((f) => (
-                      <div
-                        key={f.name}
-                        className="flex flex-wrap items-center justify-between gap-2 rounded border border-[#cbd5e1] px-3 py-2"
-                      >
-                        <div className="flex items-center gap-2 font-code">
-                          <span className="font-bold">{f.name}</span>
-                          <span className="text-[10px] text-[#64748b]">
-                            {f.language === "binary" ? "編譯執行檔" : f.language} · {f.updatedAt}
-                          </span>
-                        </div>
-                        <div className="flex items-center gap-1.5">
-                          {f.name.endsWith(".py") && (
-                            <button
-                              type="button"
-                              onClick={() => setActiveApp("idle")}
-                              className="apcs-win-btn px-2 py-0.5 text-[11px]"
-                            >
-                              用 IDLE 開啟
-                            </button>
-                          )}
-                          {(f.name.endsWith(".cpp") || f.name.endsWith(".c")) && (
-                            <button
-                              type="button"
-                              onClick={() => setActiveApp("codeblocks")}
-                              className="apcs-win-btn px-2 py-0.5 text-[11px]"
-                            >
-                              用 CodeBlocks 開啟
-                            </button>
-                          )}
+            </div>
+            <div className="flex-1 bg-white p-4 space-y-3 text-xs text-[#111827]">
+              <p className="text-[#475569]">
+                考場規定將作答程式存入桌面 <strong>backup</strong> 資料夾，系統會自動備份。
+              </p>
+              {backupFiles.length === 0 ? (
+                <div className="rounded border border-dashed border-[#cbd5e1] py-10 text-center text-[#64748b]">
+                  資料夾目前是空的，請先到 IDLE 或 CodeBlocks 存檔。
+                </div>
+              ) : (
+                <div className="space-y-1.5">
+                  {backupFiles.map((f) => (
+                    <div
+                      key={f.name}
+                      className="flex flex-wrap items-center justify-between gap-2 rounded border border-[#cbd5e1] px-3 py-2"
+                    >
+                      <div className="flex items-center gap-2 font-mono">
+                        <span className="font-bold">{f.name}</span>
+                        <span className="text-[10px] text-[#64748b]">
+                          {f.language === "binary" ? "編譯執行檔" : f.language} · {f.updatedAt}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        {f.name.endsWith(".py") && (
                           <button
                             type="button"
-                            onClick={() => handleDeleteFile(f.name)}
-                            className="apcs-win-btn px-2 py-0.5 text-[11px] text-[#dc2626]"
+                            onClick={() => setActiveApp("idle")}
+                            className="apcs-win-btn px-2 py-0.5 text-[11px]"
                           >
-                            刪除
+                            用 IDLE 開啟
                           </button>
-                        </div>
+                        )}
+                        {(f.name.endsWith(".cpp") || f.name.endsWith(".c")) && (
+                          <button
+                            type="button"
+                            onClick={() => setActiveApp("codeblocks")}
+                            className="apcs-win-btn px-2 py-0.5 text-[11px]"
+                          >
+                            用 CodeBlocks 開啟
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteFile(f.name)}
+                          className="apcs-win-btn px-2 py-0.5 text-[11px] text-[#dc2626]"
+                        >
+                          刪除
+                        </button>
                       </div>
-                    ))}
-                  </div>
-                )}
-              </div>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
-          )}
-        </div>
+          </div>
+        )}
+
+        {/* Power warning toast */}
+        {powerToast && (
+          <div className="absolute bottom-2 right-2 z-50 rounded border border-red-400/50 bg-[#1a1a1a] px-3 py-1.5 text-[11px] text-white shadow-xl">
+            考場規定：離場請勿關機或關閉檢測系統。
+          </div>
+        )}
       </div>
 
-      {/* Bottom Linux Taskbar (PDF p.5 & p.8) */}
-      <div className="flex flex-wrap items-center justify-between gap-2 bg-[#161b22] border-t border-white/15 px-2.5 py-1 text-[11px] text-[#e2e8f0]">
-        <div className="flex flex-wrap items-center gap-1">
-          {[
-            { id: "apcs" as const, label: "APCS" },
-            { id: "idle" as const, label: "IDLE (Python 3)" },
-            { id: "codeblocks" as const, label: "Code::Blocks" },
-            { id: "backup" as const, label: `backup (${backupFiles.length})` },
-          ].map((item) => (
+      {/* Authentic Black XFCE/LXDE Bottom Taskbar (PDF p.4, p.5, p.8) */}
+      <div className="apcs-xfce-taskbar flex items-center justify-between gap-2 px-1.5 h-[30px] text-[11px] select-none overflow-x-auto">
+        <div className="flex items-center gap-1 shrink-0">
+          <button
+            type="button"
+            onClick={() => setActiveApp(activeApp === null ? "apcs" : null)}
+            title="顯示桌面 / 還原視窗"
+            className={`inline-flex items-center gap-1 px-2 h-[22px] rounded-[2px] border text-[11px] ${
+              activeApp === null
+                ? "bg-[#363636] border-[#555555] font-bold"
+                : "bg-[#1d1d1d] border-[#2e2e2e] hover:bg-[#2c2c2c]"
+            }`}
+          >
+            <span className="grid grid-cols-2 gap-[1px] w-2.5 h-2.5" aria-hidden="true">
+              <span className="bg-[#d1d5db]" />
+              <span className="bg-[#d1d5db]" />
+              <span className="bg-[#d1d5db]" />
+              <span className="bg-[#d1d5db]" />
+            </span>
+            <span>桌面</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveApp("apcs")}
+            className={`inline-flex items-center gap-1.5 px-2.5 h-[22px] rounded-[2px] border ${
+              activeApp === "apcs"
+                ? "bg-[#363636] border-[#555555] font-bold"
+                : "bg-[#1d1d1d] border-[#2e2e2e] hover:bg-[#2c2c2c]"
+            }`}
+          >
+            <span className="bg-white rounded-[1px] px-[2px] inline-flex items-center">
+              <ApcsBrandMark size="xs" />
+            </span>
+            <span>APCS</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveApp("idle")}
+            className={`inline-flex items-center gap-1.5 px-2.5 h-[22px] rounded-[2px] border ${
+              activeApp === "idle"
+                ? "bg-[#363636] border-[#555555] font-bold"
+                : "bg-[#1d1d1d] border-[#2e2e2e] hover:bg-[#2c2c2c]"
+            }`}
+          >
+            <IdleIconSvg className="w-3.5 h-3.5" />
+            <span>IDLE</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveApp("codeblocks")}
+            className={`inline-flex items-center gap-1.5 px-2.5 h-[22px] rounded-[2px] border ${
+              activeApp === "codeblocks"
+                ? "bg-[#363636] border-[#555555] font-bold"
+                : "bg-[#1d1d1d] border-[#2e2e2e] hover:bg-[#2c2c2c]"
+            }`}
+          >
+            <CodeBlocksIconSvg className="w-3.5 h-3.5" />
+            <span>Code::Blocks</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveApp("backup")}
+            className={`inline-flex items-center gap-1.5 px-2 h-[22px] rounded-[2px] border ${
+              activeApp === "backup"
+                ? "bg-[#363636] border-[#555555] font-bold"
+                : "bg-[#1d1d1d] border-[#2e2e2e] hover:bg-[#2c2c2c]"
+            }`}
+          >
+            <BackupFolderSvg className="w-3.5 h-3.5" />
+            <span>backup{backupFiles.length > 0 ? ` (${backupFiles.length})` : ""}</span>
+          </button>
+
+          {downloadedIdxs.map((idx) => (
             <button
-              key={item.id}
+              key={`tb-pdf-${idx}`}
               type="button"
-              onClick={() => setActiveApp(item.id)}
-              className={`rounded px-2.5 py-1 font-medium transition-colors ${
-                activeApp === item.id
-                  ? "bg-white/20 text-white font-bold"
-                  : "text-[#cbd5e1] hover:bg-white/10"
+              onClick={() => {
+                setActivePdfIdx(idx);
+                setActiveApp("pdf");
+              }}
+              className={`inline-flex items-center gap-1 px-2 h-[22px] rounded-[2px] border ${
+                activeApp === "pdf" && activePdfIdx === idx
+                  ? "bg-[#363636] border-[#555555] font-bold"
+                  : "bg-[#1d1d1d] border-[#2e2e2e] hover:bg-[#2c2c2c]"
               }`}
             >
-              {item.label}
+              <PdfFileIconSvg className="w-3.5 h-3.5" />
+              <span>題目{idx + 1}.pdf</span>
             </button>
           ))}
-          {downloadedIdxs.length > 0 && (
-            <button
-              type="button"
-              onClick={() => setActiveApp("pdf")}
-              className={`rounded px-2.5 py-1 font-medium transition-colors ${
-                activeApp === "pdf"
-                  ? "bg-white/20 text-white font-bold"
-                  : "text-[#cbd5e1] hover:bg-white/10"
-              }`}
-            >
-              題目 PDF ({downloadedIdxs.length})
-            </button>
-          )}
         </div>
-        <span className="font-code text-[11px] tabular-nums">{shortClock}</span>
+
+        <div className="flex items-center gap-2 shrink-0 pr-0.5">
+          <span className="font-mono text-[11px] tabular-nums">{shortClock}</span>
+          <button
+            type="button"
+            data-power-btn="true"
+            aria-label="關機"
+            onClick={() => {
+              setPowerToast(true);
+              window.setTimeout(() => setPowerToast(false), 2800);
+            }}
+            className="hover:opacity-80"
+          >
+            <Power className="w-3.5 h-3.5" />
+          </button>
+        </div>
       </div>
     </div>
   );

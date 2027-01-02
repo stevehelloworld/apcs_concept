@@ -70,7 +70,7 @@ export function ReadingExamSim({
     e.preventDefault();
     const cleaned = idInput.trim();
     if (cleaned.length < 6) {
-      setLoginError("請輸入至少 6 碼的練習用身分證號碼（例如 A123456789）。");
+      setLoginError("請輸入至少 6 碼的練習用身分證號碼。");
       return;
     }
     setLoginError(null);
@@ -92,8 +92,8 @@ export function ReadingExamSim({
   }
 
   const StatusBar = () => (
-    <div className="apcs-sim-banner flex flex-wrap items-center justify-between gap-2 border-t border-[#8eb7cf] px-3 py-1 text-[11px] font-medium">
-      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 tabular-nums">
+    <div className="apcs-sim-banner flex flex-wrap items-center justify-between gap-2 border-t border-[#8eb7cf] px-2.5 py-[3px] text-[10px] sm:text-[11px] font-medium leading-tight">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 tabular-nums">
         <span className="inline-flex items-center gap-1">
           <span className="h-2.5 w-2.5 rounded-full bg-[#16A34A] inline-block" />
           隨身碟號碼:6eda0
@@ -110,46 +110,61 @@ export function ReadingExamSim({
   );
 
   return (
-    <div className="apcs-sim-surface rounded-md border border-[#9aa1ab] overflow-hidden shadow-lg min-h-[600px] flex flex-col justify-between">
-      {/* Stage 1: Login */}
+    <div className="apcs-sim-surface rounded-[2px] border border-[#8e959e] overflow-hidden shadow-xl min-h-[680px] flex flex-col justify-between">
+      {/* Stage 1: Login (PDF p.1) */}
       {stage === "login" && (
         <>
           <div className="apcs-sim-banner flex items-center justify-between gap-3 px-4 py-2 border-b border-[#8eb7cf]">
             <ApcsBrandMark size="sm" />
-            <span className="text-sm sm:text-base font-bold tracking-wide">
+            <span className="text-sm sm:text-base font-bold tracking-wide text-[#111827]">
               大學程式設計先修檢測
             </span>
-            <span className="w-12 hidden sm:inline-block" />
+            <span className="w-[68px] hidden sm:inline-block" />
           </div>
 
           <form
             onSubmit={handleLoginSubmit}
             className="flex-1 bg-white flex flex-col items-center justify-center px-4 py-12"
           >
-            <div className="w-full max-w-xs space-y-5 text-sm">
-              <div className="space-y-1">
-                <div>檢測科目：　程式識讀</div>
-                <div>題　　本：　C</div>
-                <div>開始時間：　13:10</div>
-                <div>檢測時長：　90 分鐘</div>
+            <div className="w-full max-w-[270px] space-y-5 text-[14px] text-[#111827]">
+              <div className="space-y-1 leading-relaxed">
+                <div className="flex">
+                  <span className="w-[88px] shrink-0">檢測科目：</span>
+                  <span>程式識讀</span>
+                </div>
+                <div className="flex">
+                  <span className="w-[88px] shrink-0">題　　本：</span>
+                  <span>C</span>
+                </div>
+                <div className="flex">
+                  <span className="w-[88px] shrink-0">開始時間：</span>
+                  <span>13:10</span>
+                </div>
+                <div className="flex">
+                  <span className="w-[88px] shrink-0">檢測時長：</span>
+                  <span>90 分鐘</span>
+                </div>
               </div>
 
-              <div className="space-y-1.5">
-                <div>應測者姓名：{userName || "王大明"}</div>
-                <div>應測編號：　115100101</div>
-                <label className="flex items-center gap-1.5">
-                  <span className="shrink-0">身分證號碼：</span>
+              <div className="space-y-1.5 leading-relaxed">
+                <div className="flex">
+                  <span className="w-[88px] shrink-0">應測者姓名：</span>
+                  <span>{userName || "王大明"}</span>
+                </div>
+                <div className="flex">
+                  <span className="w-[88px] shrink-0">應測編號：</span>
+                  <span>115100101</span>
+                </div>
+                <label className="flex items-center">
+                  <span className="w-[88px] shrink-0">身分證號碼：</span>
                   <input
                     type="password"
                     value={idInput}
                     onChange={(e) => setIdInput(e.target.value)}
-                    placeholder="任意 10 碼練習"
-                    className="apcs-win-input px-2 py-0.5 text-sm flex-1 min-w-0"
+                    title="練習模式：免填真實身分證號碼，預設已填入範例 10 碼"
+                    className="apcs-win-input px-1.5 py-[2px] text-[13px] flex-1 min-w-0"
                   />
                 </label>
-                <p className="text-[11px] text-[#64748b]">
-                  練習模式：免填真實個資，預設已填入範例 10 碼。
-                </p>
                 {loginError && (
                   <p className="text-xs font-bold text-[#dc2626]">{loginError}</p>
                 )}
@@ -158,7 +173,7 @@ export function ReadingExamSim({
               <div className="text-center pt-1">
                 <button
                   type="submit"
-                  className="apcs-win-btn px-5 py-1.5 text-sm font-medium"
+                  className="apcs-win-btn px-5 py-1 text-[13px] font-medium"
                 >
                   資料確認無誤
                 </button>
@@ -170,24 +185,24 @@ export function ReadingExamSim({
         </>
       )}
 
-      {/* Stage 2: Notice */}
+      {/* Stage 2: Notice (PDF p.2 top — pure white canvas, no top banner) */}
       {stage === "notice" && (
         <>
-          <div className="flex-1 bg-white flex flex-col items-center justify-between px-4 py-8 sm:py-12">
-            <div className="w-full max-w-2xl space-y-4">
+          <div className="flex-1 bg-white flex flex-col items-center justify-between px-4 py-10 sm:py-14">
+            <div className="w-full max-w-2xl space-y-5">
               <div className="flex flex-col sm:flex-row items-center justify-center gap-3 text-center sm:text-left">
-                <ApcsBrandMark />
+                <ApcsBrandMark size="md" />
                 <div className="leading-tight">
-                  <div className="text-xl sm:text-2xl font-bold text-[#334155]">
+                  <div className="text-2xl sm:text-[28px] font-bold text-[#3f3f46] tracking-wide">
                     大學程式設計先修檢測
                   </div>
-                  <div className="text-xs sm:text-sm text-[#475569]">
+                  <div className="text-xs sm:text-[13px] text-[#52525b] tracking-wide">
                     Advanced Placement Computer Science
                   </div>
                 </div>
               </div>
 
-              <div className="text-center space-y-1 pt-2">
+              <div className="text-center space-y-1.5 pt-2">
                 <div className="text-xl font-black text-[#111827]">程式識讀</div>
                 <div className="text-sm font-bold text-[#111827]">
                   題數：{questions.length}題
@@ -197,18 +212,18 @@ export function ReadingExamSim({
                 </div>
               </div>
 
-              <ol className="mx-auto max-w-xl list-decimal list-inside space-y-1.5 text-xs leading-relaxed text-[#1f2937]">
+              <ol className="mx-auto max-w-[540px] list-decimal list-inside space-y-1.5 text-[11px] sm:text-xs leading-relaxed text-[#1f2937]">
                 {READING_RULES.map((rule, idx) => (
                   <li key={idx}>{rule}</li>
                 ))}
               </ol>
             </div>
 
-            <div className="pt-6">
+            <div className="pt-8">
               <button
                 type="button"
                 onClick={() => setStage("exam")}
-                className="apcs-win-btn px-8 py-2 text-sm font-medium"
+                className="apcs-win-btn px-10 py-1.5 text-sm font-medium"
               >
                 開始檢測並開始計時
               </button>
@@ -219,13 +234,13 @@ export function ReadingExamSim({
         </>
       )}
 
-      {/* Stage 3: Exam Screen */}
+      {/* Stage 3: Exam Screen (PDF p.2 bottom — plain white borderless serif canvas) */}
       {stage === "exam" && (
         <>
-          <div className="bg-white flex-1 flex flex-col justify-between min-h-[540px]">
-            {/* Top info bar */}
-            <div className="flex items-start justify-between gap-2 px-4 sm:px-6 pt-3 pb-2 border-b border-[#e5e7eb]">
-              <div className="text-xl sm:text-2xl font-black text-[#1d4ed8]">
+          <div className="bg-white flex-1 flex flex-col justify-between min-h-[580px] max-h-[calc(100vh-140px)]">
+            {/* Top info row — NO gray bar or divider */}
+            <div className="flex items-start justify-between gap-2 px-4 sm:px-6 pt-3 pb-1">
+              <div className="text-2xl sm:text-[26px] font-bold text-[#1d4ed8]">
                 第{currentIdx + 1}題
               </div>
               <div className="text-right space-y-0.5 tabular-nums">
@@ -236,25 +251,26 @@ export function ReadingExamSim({
               </div>
             </div>
 
-            {/* Question body */}
-            <div className="flex-1 overflow-y-auto px-4 sm:px-10 py-6 space-y-5 max-w-4xl mx-auto w-full">
+            {/* Question body — PMingLiU / Noto Serif TC borderless layout */}
+            <div className="flex-1 overflow-y-auto px-6 sm:px-14 py-4 w-full">
+              <div className="max-w-4xl mx-auto space-y-4">
               {activeQ ? (
                 <>
-                  <div className="space-y-3">
+                  <div className="space-y-4">
                     <p
-                      className="text-base sm:text-lg leading-relaxed text-[#111827] whitespace-pre-wrap"
-                      style={{ fontFamily: "Georgia, 'Noto Serif TC', serif" }}
+                      className="text-lg sm:text-[22px] leading-[1.7] text-[#111827] whitespace-pre-wrap"
+                      style={{ fontFamily: "PMingLiU, 'Noto Serif TC', Georgia, serif" }}
                     >
                       {activeQ.prompt}
                     </p>
                     {activeQ.code && (
-                      <pre className="overflow-x-auto rounded border border-[#cbd5e1] bg-[#f8fafc] p-3.5 font-code text-xs sm:text-[13px] leading-relaxed text-[#0f172a]">
+                      <pre className="overflow-x-auto bg-[#fafafa] border border-[#e5e7eb] px-4 py-3 font-code text-xs sm:text-[13px] leading-relaxed text-[#111827]">
                         {activeQ.code}
                       </pre>
                     )}
                   </div>
 
-                  <div className="space-y-2.5 pt-2">
+                  <div className="space-y-3 pt-1">
                     {activeQ.options.map((opt) => {
                       const checked = answers[currentIdx] === opt.key;
                       return (
@@ -262,14 +278,14 @@ export function ReadingExamSim({
                           key={opt.key}
                           type="button"
                           onClick={() => handlePickOption(opt.key)}
-                          className={`w-full text-left flex items-start gap-2.5 rounded px-3 py-2 text-sm sm:text-base transition-colors ${
+                          className={`w-full text-left flex items-start gap-2 px-2 py-1.5 text-base sm:text-[20px] leading-relaxed transition-colors ${
                             checked
-                              ? "bg-[#dbeafe] text-[#1e3a8a] font-bold border border-[#60a5fa]"
-                              : "hover:bg-[#f3f4f6] text-[#111827] border border-transparent"
+                              ? "bg-[#eff6ff] text-[#111827]"
+                              : "hover:bg-[#f8fafc] text-[#111827]"
                           }`}
-                          style={{ fontFamily: "Georgia, 'Noto Serif TC', serif" }}
+                          style={{ fontFamily: "PMingLiU, 'Noto Serif TC', Georgia, serif" }}
                         >
-                          <span className="shrink-0">（{opt.key}）</span>
+                          <span className="shrink-0">({opt.key})</span>
                           <span className="whitespace-pre-wrap">{opt.text}</span>
                         </button>
                       );
@@ -281,45 +297,45 @@ export function ReadingExamSim({
                   目前沒有載入練習題目。
                 </p>
               )}
+              </div>
             </div>
 
-            {/* Bottom authentic control bar */}
-            <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-[#d1d5db] bg-[#f9fafb] px-3 sm:px-5 py-2.5">
-              {/* Quick Jump */}
-              <label className="inline-flex items-center gap-1.5 text-xs">
-                <span className="text-[#4b5563] hidden sm:inline">快速跳題</span>
-                <select
-                  aria-label="快速跳題"
-                  value={currentIdx}
-                  onChange={(e) => setCurrentIdx(Number(e.target.value))}
-                  className="apcs-win-input px-2 py-1 text-xs min-w-[92px]"
-                >
-                  {questions.map((_, idx) => (
-                    <option key={idx} value={idx}>
-                      第{idx + 1}題 {answers[idx] ? `(${answers[idx]})` : ""}
-                    </option>
-                  ))}
-                </select>
-              </label>
+            {/* Bottom authentic white control bar (PDF p.2) */}
+            <div className="flex flex-wrap items-center justify-between gap-2.5 bg-white px-3 sm:px-5 py-2.5">
+              <select
+                aria-label="快速跳題"
+                value={currentIdx}
+                onChange={(e) => setCurrentIdx(Number(e.target.value))}
+                className="apcs-win-input px-2 py-[3px] text-xs min-w-[90px]"
+              >
+                {questions.map((_, idx) => (
+                  <option key={idx} value={idx}>
+                    第{idx + 1}題{answers[idx] ? ` (${answers[idx]})` : ""}
+                  </option>
+                ))}
+              </select>
 
-              {/* Center Prev + Radios + Next */}
               <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-3">
                 <button
                   type="button"
                   disabled={currentIdx <= 0}
                   onClick={() => setCurrentIdx((i) => Math.max(0, i - 1))}
-                  className="apcs-win-btn px-3 py-1 text-xs font-medium"
+                  className="apcs-win-btn px-3 py-[3px] text-xs font-medium"
                 >
                   上一題
                 </button>
 
-                <div className="flex items-center gap-2 sm:gap-3" role="radiogroup" aria-label="答案選項">
+                <div
+                  className="flex items-center gap-2 sm:gap-3.5"
+                  role="radiogroup"
+                  aria-label="答案選項"
+                >
                   {["A", "B", "C", "D"].map((k) => {
                     const checked = answers[currentIdx] === k;
                     return (
                       <label
                         key={k}
-                        className="inline-flex items-center gap-1 cursor-pointer text-xs sm:text-sm font-bold text-[#111827] select-none"
+                        className="inline-flex items-center gap-1 cursor-pointer text-xs sm:text-sm font-medium text-[#111827] select-none"
                       >
                         <input
                           type="radio"
@@ -340,17 +356,16 @@ export function ReadingExamSim({
                   onClick={() =>
                     setCurrentIdx((i) => Math.min(totalCount - 1, i + 1))
                   }
-                  className="apcs-win-btn px-3 py-1 text-xs font-medium"
+                  className="apcs-win-btn px-3 py-[3px] text-xs font-medium"
                 >
                   下一題
                 </button>
               </div>
 
-              {/* Submit button */}
               <button
                 type="button"
                 onClick={() => setStage("confirm")}
-                className="apcs-win-btn px-3.5 py-1 text-xs font-medium"
+                className="apcs-win-btn px-3.5 py-[3px] text-xs font-medium"
               >
                 結束作答，送出答案
               </button>
@@ -364,7 +379,7 @@ export function ReadingExamSim({
       {/* Stage 4: Early Submit Confirmation (PDF p.3) */}
       {stage === "confirm" && (
         <>
-          <div className="flex-1 bg-[#f0f0f0] flex flex-col items-center justify-center px-4 sm:px-8 py-10 space-y-6">
+          <div className="flex-1 bg-[#f2f2f2] flex flex-col items-center justify-center px-4 sm:px-10 py-10 space-y-6">
             <div className="w-full max-w-4xl grid grid-cols-5 sm:grid-cols-10 gap-x-2 gap-y-2 text-xs">
               {Array.from({ length: Math.min(30, questions.length) }, (_, idx) => {
                 const answered = Boolean(answers[idx]);
@@ -398,7 +413,7 @@ export function ReadingExamSim({
               <button
                 type="button"
                 onClick={() => setStage("exam")}
-                className="apcs-win-btn px-4 py-1.5 text-xs font-medium"
+                className="apcs-win-btn px-4 py-1 text-xs font-medium"
               >
                 返回題目列表繼續作答
               </button>
@@ -408,7 +423,7 @@ export function ReadingExamSim({
                   onMilestone?.("r_submit");
                   setStage("finished");
                 }}
-                className="apcs-win-btn px-4 py-1.5 text-xs font-medium"
+                className="apcs-win-btn px-4 py-1 text-xs font-medium"
               >
                 確定結束作答
               </button>
@@ -422,7 +437,7 @@ export function ReadingExamSim({
       {/* Stage 5: Finished Screen (PDF p.3) */}
       {stage === "finished" && (
         <>
-          <div className="flex-1 bg-[#f0f0f0] flex flex-col items-center justify-center px-4 py-16 gap-6">
+          <div className="flex-1 bg-[#f2f2f2] flex flex-col items-center justify-center px-4 py-16 gap-6">
             <div className="space-y-1 text-lg sm:text-xl font-medium text-[#111827]">
               <div>檢測結束。</div>
               <div>請依監試人員指示離場。</div>
@@ -434,7 +449,7 @@ export function ReadingExamSim({
               <button
                 type="button"
                 onClick={handleReset}
-                className="apcs-win-btn px-3.5 py-1.5 text-xs font-medium"
+                className="apcs-win-btn px-3.5 py-1 text-xs font-medium"
               >
                 重新練習一次
               </button>
