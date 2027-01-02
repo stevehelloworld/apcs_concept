@@ -695,6 +695,68 @@ a[data-nav-pending="true"] {
   opacity: 0.72;
 }
 
+/* Official APCS Exam Simulator — isolated classic desktop light GUI */
+.apcs-sim-surface,
+html[data-theme="bright"] .apcs-sim-surface {
+  background-color: #f3f4f6;
+  color: #111827;
+  font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
+}
+
+.apcs-sim-banner,
+html[data-theme="bright"] .apcs-sim-banner {
+  background-color: #a8d0e6;
+  color: #111827;
+}
+
+.apcs-win-btn,
+html[data-theme="bright"] .apcs-win-btn {
+  background: linear-gradient(180deg, #f3f4f6 0%, #dcdedf 100%);
+  color: #111827;
+  border: 1px solid #9aa1ab;
+  border-radius: 3px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85);
+}
+
+.apcs-win-btn:hover:not(:disabled),
+html[data-theme="bright"] .apcs-win-btn:hover:not(:disabled) {
+  background: linear-gradient(180deg, #e5eef5 0%, #d2e0ec 100%);
+  border-color: #5b7899;
+}
+
+.apcs-win-btn:disabled,
+html[data-theme="bright"] .apcs-win-btn:disabled {
+  color: #9ca3af;
+  background: #e5e7eb;
+  border-color: #cbd5e1;
+  cursor: not-allowed;
+}
+
+.apcs-win-input,
+html[data-theme="bright"] .apcs-win-input {
+  background-color: #ffffff;
+  color: #111827;
+  border: 1px solid #7aa8c4;
+  border-radius: 2px;
+}
+
+.apcs-win-input:focus {
+  outline: 2px solid #7aa8c4;
+  outline-offset: 0;
+}
+
+.apcs-linux-desktop,
+html[data-theme="bright"] .apcs-linux-desktop {
+  background-color: #0b0e14;
+  color: #f3f4f6;
+}
+
+.apcs-cb-dark,
+html[data-theme="bright"] .apcs-cb-dark {
+  background-color: #111318;
+  color: #e5e7eb;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .rail-btn,
   .rail-btn-primary,

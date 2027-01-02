@@ -145,6 +145,14 @@ export function OjHubClient({
           <p className="text-sm text-[#B8C5E0] max-w-2xl">
             支援 ACM / APCS 標準輸入輸出（stdin / stdout）與隱藏測資子題配分。寫完程式可先用公開範例或自訂輸入測試，再一鍵交卷評分。
           </p>
+          <div className="pt-1">
+            <Link
+              href="/exam-sim"
+              className="rail-btn-cobalt inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold"
+            >
+              <span>練習官方考場系統 / IDLE / Code::Blocks →</span>
+            </Link>
+          </div>
         </div>
 
         <div className="grid grid-cols-3 gap-2 sm:gap-3 shrink-0">

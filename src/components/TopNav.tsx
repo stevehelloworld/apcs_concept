@@ -13,6 +13,7 @@ import {
   LogIn,
   LogOut,
   Map as MapIcon,
+  Monitor,
   Moon,
   PenTool,
   Route,
@@ -121,6 +122,7 @@ export function TopNav({ initialUser }: TopNavProps) {
     { href: "/sorting", label: "排序", icon: ArrowUpDown, exact: false },
     { href: "/practice", label: "刷題", icon: Terminal, exact: false },
     { href: "/exam", label: "模考", icon: ClipboardCheck, exact: false },
+    { href: "/exam-sim", label: "考場", icon: Monitor, exact: false },
     { href: "/oj", label: "實作", icon: Code2, exact: false },
   ];
 
@@ -212,7 +214,7 @@ export function TopNav({ initialUser }: TopNavProps) {
                   strokeWidth="2"
                 />
               </svg>
-              <span className="font-display text-sm lg:text-base xl:text-lg font-extrabold tracking-widest text-white">
+              <span className="hidden lg:inline font-display text-sm lg:text-base xl:text-lg font-extrabold tracking-widest text-white">
                 APCS RAIL
               </span>
             </Link>

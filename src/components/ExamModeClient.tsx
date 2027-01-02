@@ -387,6 +387,12 @@ export function ExamModeClient({ isLoggedIn, userName }: ExamModeClientProps) {
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
+              <Link
+                href="/exam-sim"
+                className="rail-btn-cobalt inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold"
+              >
+                <span>模擬考場系統 →</span>
+              </Link>
               {isLoggedIn ? (
                 <span className="inline-flex items-center gap-1.5 rounded border border-[#22B14C]/50 bg-[#22B14C]/15 px-3 py-1.5 text-xs font-bold text-[#4ADE80]">
                   <ShieldCheck className="h-3.5 w-3.5" strokeWidth={2.2} />
